@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { flock, sheetName } from "../src/lib/goose/flock";
+import { flock, sheetName, previewName } from "../src/lib/goose/flock";
 import { animationFrames } from "../src/lib/goose/animationManifest";
 
 test("studio plays and exports each sprite set", async ({ page }) => {
@@ -11,7 +11,7 @@ test("studio plays and exports each sprite set", async ({ page }) => {
     await button(name).click();
     await expect(page.locator(".actor span")).toHaveCSS(
       "background-image",
-      new RegExp(sheetName(id)),
+      new RegExp(previewName(id)),
     );
     const pending = page.waitForEvent("download");
     await page.getByRole("link").click();

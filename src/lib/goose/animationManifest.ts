@@ -1,3 +1,4 @@
+import type { Skin } from "./flock";
 import type { GooseAnimationKey } from "./types";
 
 export const GOOSE_RENDERING = {
@@ -68,7 +69,72 @@ export const animationFrames = {
   ],
 } satisfies Record<GooseAnimationKey, string[]>;
 
-export function frameAt(clip: GooseAnimationKey, elapsedMs: number) {
-  const fps = GOOSE_RENDERING.framesPerSecond[clip];
-  return Math.floor((elapsedMs * fps) / 1000) % animationFrames[clip].length;
+// Exposure times in milliseconds. Longer holds emphasize a planted foot,
+// anticipation before a jump, or the hover at the top of an arc.
+const exposures: Record<
+  Exclude<Skin, "goose">,
+  Record<GooseAnimationKey, number[]>
+> = {
+  pip: {
+    idle: [580, 180, 85, 190],
+    walk: [110, 115, 55, 95, 90, 50, 85, 60],
+    turn: [130, 70, 270, 100],
+    inspect: [110, 80, 230, 100],
+    honk: [95, 85, 100, 65, 60, 140],
+    hydrate: [140, 90, 180, 80, 100],
+    alert: [150, 110, 60, 140],
+  },
+  ink: {
+    idle: [850, 520, 90, 320],
+    walk: [180, 155, 225, 105, 195, 140, 210, 110],
+    turn: [160, 130, 480, 150],
+    inspect: [220, 170, 420, 180],
+    honk: [140, 150, 270, 150, 110, 180],
+    hydrate: [210, 160, 350, 210, 160],
+    alert: [180, 330, 150, 240],
+  },
+  fold: {
+    idle: [470, 140, 100, 340],
+    walk: [160, 65, 85, 125, 70, 110, 75, 80],
+    turn: [200, 55, 210, 80],
+    inspect: [160, 65, 270, 80],
+    honk: [120, 65, 130, 65, 100, 90],
+    hydrate: [170, 85, 210, 100, 140],
+    alert: [175, 140, 75, 200],
+  },
+  brick: {
+    idle: [850, 180, 130, 430],
+    walk: [160, 200, 120, 75, 160, 200, 120, 75],
+    turn: [240, 105, 310, 160],
+    inspect: [240, 140, 370, 170],
+    honk: [140, 200, 140, 90, 90, 210],
+    hydrate: [180, 150, 250, 110, 200],
+    alert: [190, 270, 120, 190],
+  },
+  wisp: {
+    idle: [420, 550, 160, 430],
+    walk: [145, 180, 230, 190, 145, 180, 230, 190],
+    turn: [190, 210, 350, 210],
+    inspect: [240, 250, 320, 240],
+    honk: [170, 180, 230, 240, 190, 150],
+    hydrate: [210, 270, 340, 270, 210],
+    alert: [220, 310, 280, 210],
+  },
+};
+
+export function frameStarts(skin: Skin, clip: GooseAnimationKey) {
+  const starts = [0];
+  for (const duration of skin === "goose"
+    ? animationFrames[clip].map(
+        () => 1000 / GOOSE_RENDERING.framesPerSecond[clip],
+      )
+    : exposures[skin][clip]) {
+    starts.push(starts[starts.length - 1] + duration);
+  }
+  return starts;
+}
+
+export function frameAt(starts: number[], elapsedMs: number) {
+  const time = elapsedMs % starts[starts.length - 1];
+  return starts.findIndex((end) => end > time) - 1;
 }

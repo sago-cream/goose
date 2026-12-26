@@ -2,7 +2,11 @@ import { flock, sheetName } from "../../src/lib/goose/flock";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PNG } from "pngjs";
-import { animationFrames } from "../../src/lib/goose/animationManifest";
+import {
+  animationFrames,
+  frameStarts,
+  frameAt,
+} from "../../src/lib/goose/animationManifest";
 
 interface AtlasFrame {
   frame: {
@@ -142,6 +146,18 @@ for (const { id } of flock) {
   }
 
   for (const [clipName, frameNames] of Object.entries(animationFrames)) {
+    const starts = frameStarts(id, clipName as keyof typeof animationFrames);
+    if (
+      starts.length !== frameNames.length + 1 ||
+      frameNames.some(
+        (_, i) =>
+          frameAt(starts, starts[i]) !== i ||
+          frameAt(starts, starts[i + 1] - 0.01) !== i,
+      ) ||
+      frameAt(starts, starts[frameNames.length]) !== 0
+    ) {
+      failures.push(id + " has invalid timing for " + clipName);
+    }
     for (const frameName of frameNames) {
       if (!atlas.frames[frameName]) {
         failures.push(`${clipName} references missing frame ${frameName}`);

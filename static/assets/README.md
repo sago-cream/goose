@@ -1,8 +1,5 @@
-# Runtime Assets
+# Runtime assets
 
-This directory contains assets loaded by the shipped app.
-
-- `goose_spritesheet.png`: PixiJS sprite atlas image.
-- `goose_spritesheet.json`: PixiJS atlas metadata.
-
-Source prompts, raw exports, scratch crops, and generated intermediates should not be committed here. Keep runtime assets compact and validate them with `bun run sprites:check`.
+All six PNG sheets share the frame coordinates in `goose_spritesheet.json`.
+The four SVG sheets provide scalable previews. Rebuild with
+`bun run sprites:rebuild` and validate with `bun run sprites:check`.

@@ -1,5 +1,11 @@
-import { flock, sheetName, type Skin } from "../../src/lib/goose/flock";
-import { costumes, stamp } from "./costumes";
+import { Resvg } from "@resvg/resvg-js";
+import {
+  flock,
+  sheetName,
+  previewName,
+  pixelArt,
+} from "../../src/lib/goose/flock";
+import { drawBird } from "./birds";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PNG } from "pngjs";
@@ -530,12 +536,8 @@ function drawHydrationDrop(placement: Placement, amount: number): void {
   fillEllipse(x + 3, y - 2, 3, 4, waterShade);
 }
 
-function drawReferenceSprite(
-  frame: AtlasFrame["frame"],
-  pose: Pose,
-  skin: Skin,
-): void {
-  const targetHeight = skin === "goose" ? 110 : 86;
+function drawReferenceSprite(frame: AtlasFrame["frame"], pose: Pose): void {
+  const targetHeight = 110;
   const targetWidth = 82;
   const scale = Math.min(
     targetHeight / spriteBounds.height,
@@ -589,27 +591,6 @@ function drawReferenceSprite(
   drawRearTurnDetails(placement, pose.rearView);
   drawOpenBeak(placement, pose.openBeak);
   drawHydrationDrop(placement, pose.hydrationDrop);
-  if (skin === "goose") return;
-  const [hat, collar] = costumes[skin];
-  const paint = (x: number, y: number, rgb: number) =>
-    fillRect(x, y, 3, 3, {
-      r: rgb >> 16,
-      g: (rgb >> 8) & 255,
-      b: rgb & 255,
-      a: 255,
-    });
-  const anchor = (depth: number) =>
-    mapPoint(
-      {
-        x: spriteBounds.x + spriteBounds.width * 0.63,
-        y: spriteBounds.y + spriteBounds.height * depth,
-      },
-      placement,
-    );
-  const head = anchor(0.065);
-  const neck = anchor(0.36);
-  stamp(hat, head.x, head.y - hat.length * 3, paint);
-  stamp(collar, neck.x - 3, neck.y, paint);
 }
 
 function poseForFrame(frameName: string): Pose {
@@ -725,13 +706,23 @@ function poseForFrame(frameName: string): Pose {
   return idlePose;
 }
 
+const assets = join(import.meta.dir, "../../static/assets");
 for (const { id } of flock) {
-  sheet.data.fill(0);
-  for (const [frameName, { frame }] of Object.entries(atlas.frames)) {
-    drawReferenceSprite(frame, poseForFrame(frameName), id);
+  if (id === "goose") {
+    for (const [name, { frame }] of Object.entries(atlas.frames))
+      drawReferenceSprite(frame, poseForFrame(name));
+    writeFileSync(join(assets, sheetName(id)), PNG.sync.write(sheet));
+    continue;
   }
-  writeFileSync(
-    join(import.meta.dir, "../../static/assets", sheetName(id)),
-    PNG.sync.write(sheet),
+  const cells = Object.entries(atlas.frames).map(([name, { frame }]) =>
+    drawBird(id, name, frame.x, frame.y),
   );
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${sheet.width}" height="${sheet.height}" viewBox="0 0 ${sheet.width} ${sheet.height}">
+${cells.join("\n")}
+</svg>`;
+  if (!pixelArt(id)) writeFileSync(join(assets, previewName(id)), svg);
+  const png = new Resvg(svg, { font: { loadSystemFonts: false } })
+    .render()
+    .asPng();
+  writeFileSync(join(assets, sheetName(id)), png);
 }

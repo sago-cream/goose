@@ -1,7 +1,8 @@
 # Goose
 
-Goose Studio previews six pixel-art geese in a browser. Choose Classic, Scout,
-Wizard, Sailor, Royal, or Berry, then play any of seven clips. Pause, step
+Goose Studio previews six geese in a browser. Play any of seven clips to
+compare Classic’s waddle, Pip’s hop, Ink’s high step, Fold’s rocking paper
+wings, Brick’s stomp, and Wisp’s glide side by side. Pause, step
 through frames, change speed, mirror the preview, or download the selected
 PNG sheet. The demo starts paused when reduced motion is enabled.
 

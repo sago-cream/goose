@@ -15,7 +15,7 @@
   import {
     animationFrames,
     frameAt,
-    GOOSE_RENDERING,
+    frameStarts,
   } from "$lib/goose/animationManifest";
   import type { GooseAnimationKey } from "$lib/goose/types";
   import { startClock } from "$lib/goose/clock";
@@ -29,16 +29,14 @@
     flip = $state(false);
   let playing = $state(!matchMedia("(prefers-reduced-motion: reduce)").matches);
   const count = $derived(animationFrames[clip].length);
-  const index = $derived(frameAt(clip, elapsed));
+  const starts = $derived(frameStarts(skin.id, clip));
+  const index = $derived(frameAt(starts, elapsed));
   $effect(() => {
     if (playing) return startClock((ms) => (elapsed += ms * speed));
   });
   function seek(frame: number) {
     playing = false;
-    elapsed = Math.ceil(
-      (((frame + count) % count) * 1000) /
-        GOOSE_RENDERING.framesPerSecond[clip],
-    );
+    elapsed = starts[(frame + count) % count];
   }
 </script>
 
@@ -111,7 +109,7 @@
           {#if skin.id === item.id}<i><Check size={14} strokeWidth={3} /></i
             >{/if}
           <div class="thumb" class:classic={item.id === "goose"}>
-            <Sprite skin={item.id} />
+            <Sprite skin={item.id} {clip} {elapsed} {flip} />
           </div>
           {item.name}
         </button>
