@@ -1,3 +1,5 @@
+import { flock, sheetName, type Skin } from "../../src/lib/goose/flock";
+import { costumes, stamp } from "./costumes";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PNG } from "pngjs";
@@ -66,11 +68,6 @@ const atlasPath = join(
   "../../static/assets/goose_spritesheet.json",
 );
 const referencePath = join(import.meta.dir, "reference-goose.png");
-const outputPath = join(
-  import.meta.dir,
-  "../../static/assets/goose_spritesheet.png",
-);
-
 const atlas = JSON.parse(readFileSync(atlasPath, "utf8")) as Atlas;
 const reference = PNG.sync.read(readFileSync(referencePath));
 const sheet = new PNG({
@@ -533,8 +530,12 @@ function drawHydrationDrop(placement: Placement, amount: number): void {
   fillEllipse(x + 3, y - 2, 3, 4, waterShade);
 }
 
-function drawReferenceSprite(frame: AtlasFrame["frame"], pose: Pose): void {
-  const targetHeight = 110;
+function drawReferenceSprite(
+  frame: AtlasFrame["frame"],
+  pose: Pose,
+  skin: Skin,
+): void {
+  const targetHeight = skin === "goose" ? 110 : 86;
   const targetWidth = 82;
   const scale = Math.min(
     targetHeight / spriteBounds.height,
@@ -588,6 +589,27 @@ function drawReferenceSprite(frame: AtlasFrame["frame"], pose: Pose): void {
   drawRearTurnDetails(placement, pose.rearView);
   drawOpenBeak(placement, pose.openBeak);
   drawHydrationDrop(placement, pose.hydrationDrop);
+  if (skin === "goose") return;
+  const [hat, collar] = costumes[skin];
+  const paint = (x: number, y: number, rgb: number) =>
+    fillRect(x, y, 3, 3, {
+      r: rgb >> 16,
+      g: (rgb >> 8) & 255,
+      b: rgb & 255,
+      a: 255,
+    });
+  const anchor = (depth: number) =>
+    mapPoint(
+      {
+        x: spriteBounds.x + spriteBounds.width * 0.63,
+        y: spriteBounds.y + spriteBounds.height * depth,
+      },
+      placement,
+    );
+  const head = anchor(0.065);
+  const neck = anchor(0.36);
+  stamp(hat, head.x, head.y - hat.length * 3, paint);
+  stamp(collar, neck.x - 3, neck.y, paint);
 }
 
 function poseForFrame(frameName: string): Pose {
@@ -703,11 +725,13 @@ function poseForFrame(frameName: string): Pose {
   return idlePose;
 }
 
-for (const [frameName, { frame }] of Object.entries(atlas.frames)) {
-  drawReferenceSprite(frame, poseForFrame(frameName));
+for (const { id } of flock) {
+  sheet.data.fill(0);
+  for (const [frameName, { frame }] of Object.entries(atlas.frames)) {
+    drawReferenceSprite(frame, poseForFrame(frameName), id);
+  }
+  writeFileSync(
+    join(import.meta.dir, "../../static/assets", sheetName(id)),
+    PNG.sync.write(sheet),
+  );
 }
-
-writeFileSync(outputPath, PNG.sync.write(sheet));
-console.log(
-  `Rebuilt ${Object.keys(atlas.frames).length} reference-locked goose frames at ${outputPath}`,
-);
