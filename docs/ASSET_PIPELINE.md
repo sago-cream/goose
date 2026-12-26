@@ -1,7 +1,7 @@
 # Asset Pipeline
 
 Each entry in `src/lib/goose/flock.ts` selects a transparent PNG in
-`static/assets/`. All six use the 128 by 128 pixel cells defined in
+`static/assets/`. All nine use the 128 by 128 pixel cells defined in
 `goose_spritesheet.json`. Its default image is Classic. To use another set
 in an external atlas loader, set `meta.image` to the downloaded filename.
 
@@ -46,7 +46,10 @@ Run:
 bun run sprites:rebuild
 ```
 
-Classic uses `tools/sprites/reference-goose.png`. The five other sets each
+Classic, Tuft, Biscuit and Pebble are drawn in `tools/sprites/classic.ts`.
+Their shared 64-pixel grid scales to 128-pixel cells with a single hard
+outline. The original `tools/sprites/reference-goose.png` serves as a visual
+reference only. The other five sets each
 have a drawing function in `tools/sprites/birds.ts`. A shared frame name
 selects the action. Each drawing defines its own proportions, joints and
 walk cycle. The rebuilder renders the drawings to PNG using resvg. Pip,

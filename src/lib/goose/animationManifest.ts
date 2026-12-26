@@ -1,4 +1,4 @@
-import type { Skin } from "./flock";
+import { isClassic, type Classic, type Skin } from "./flock";
 import type { GooseAnimationKey } from "./types";
 
 export const GOOSE_RENDERING = {
@@ -6,15 +6,6 @@ export const GOOSE_RENDERING = {
   minimumViewportHeight: 180,
   spriteScale: 0.6,
   floorOffset: 120,
-  framesPerSecond: {
-    idle: 4.2,
-    walk: 7.8,
-    turn: 7.2,
-    inspect: 4.8,
-    honk: 7.2,
-    hydrate: 6,
-    alert: 7.2,
-  },
 } as const;
 
 export const animationFrames = {
@@ -72,7 +63,7 @@ export const animationFrames = {
 // Exposure times in milliseconds. Longer holds emphasize a planted foot,
 // anticipation before a jump, or the hover at the top of an arc.
 const exposures: Record<
-  Exclude<Skin, "goose">,
+  Exclude<Skin, Classic>,
   Record<GooseAnimationKey, number[]>
 > = {
   pip: {
@@ -122,15 +113,29 @@ const exposures: Record<
   },
 };
 
+const classicTiming: Record<GooseAnimationKey, number[]> = {
+  idle: [760, 340, 95, 280],
+  walk: [110, 90, 120, 90, 110, 90, 120, 90],
+  turn: [90, 100, 140, 90],
+  inspect: [220, 160, 360, 150],
+  honk: [130, 95, 135, 90, 90, 170],
+  hydrate: [210, 150, 250, 140, 220],
+  alert: [210, 180, 140, 190],
+};
+const cadence: Record<Classic, number> = {
+  goose: 1,
+  tuft: 0.92,
+  biscuit: 1.08,
+  pebble: 1.04,
+};
+
 export function frameStarts(skin: Skin, clip: GooseAnimationKey) {
   const starts = [0];
-  for (const duration of skin === "goose"
-    ? animationFrames[clip].map(
-        () => 1000 / GOOSE_RENDERING.framesPerSecond[clip],
-      )
-    : exposures[skin][clip]) {
+  const durations = isClassic(skin)
+    ? classicTiming[clip].map((ms) => Math.round(ms * cadence[skin]))
+    : exposures[skin][clip];
+  for (const duration of durations)
     starts.push(starts[starts.length - 1] + duration);
-  }
   return starts;
 }
 

@@ -1,6 +1,8 @@
 # Goose
 
-Goose Studio previews six geese in a browser. Play any of seven clips to
+Goose Studio previews nine geese in a browser. Classic and its three close
+variants, Tuft, Biscuit, and Pebble, share a tall, white pixel-art silhouette.
+Play any of seven clips to
 compare Classic’s waddle, Pip’s hop, Ink’s high step, Fold’s rocking paper
 wings, Brick’s stomp, and Wisp’s glide side by side. Pause, step
 through frames, change speed, mirror the preview, or download the selected
@@ -70,9 +72,8 @@ The temporary Cargo target avoids stale Tauri generated permission files from ol
 
 ## Assets
 
-All six PNGs share the frame coordinates in `static/assets/goose_spritesheet.json`. Animation clips are declared in `src/lib/goose/animationManifest.ts` and validated by `bun run sprites:check
-bun run build
-bunx playwright install chromium firefox webkit
-bunx playwright test`.
+All nine PNGs share the frame coordinates in `static/assets/goose_spritesheet.json`.
+Animation clips are declared in `src/lib/goose/animationManifest.ts` and
+validated by `bun run sprites:check`.
 
 See `docs/ASSET_PIPELINE.md` for sprite requirements and refresh rules.

@@ -1,7 +1,7 @@
-import type { Skin } from "../../src/lib/goose/flock";
+import type { Skin, Classic } from "../../src/lib/goose/flock";
 import { animationFrames } from "../../src/lib/goose/animationManifest";
 
-type Bird = Exclude<Skin, "goose">;
+type Bird = Exclude<Skin, Classic>;
 const path = (d: string, c: string, stroke = "none", width = 0) =>
   `<path d="${d}" fill="${c}" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"/>`;
 const oval = (x: number, y: number, r: number, h: number, c: string) =>

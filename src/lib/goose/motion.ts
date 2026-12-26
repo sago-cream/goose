@@ -1,9 +1,11 @@
+import { frameStarts } from "./animationManifest";
 import type {
   GooseDirection,
   GooseMotionBounds,
   GooseMotionSnapshot,
 } from "./types";
 
+const turnFrames = frameStarts("goose", "turn");
 const SIDE_PADDING = 56;
 const ARRIVAL_DISTANCE = 2;
 
@@ -123,11 +125,10 @@ function nextWalkState(
     return {
       ...settleAtFloor(snapshot, bounds),
       targetX,
-      direction,
       speed: randomBetween(42, 68),
       state: "turn",
       stateTimerMs: 0,
-      stateDurationMs: 420,
+      stateDurationMs: turnFrames[turnFrames.length - 1],
     };
   }
 
@@ -140,6 +141,7 @@ function resumeWalkAfterTurn(
 ): GooseMotionSnapshot {
   return {
     ...settleAtFloor(snapshot, bounds),
+    direction: snapshot.targetX >= snapshot.x ? 1 : -1,
     speed: snapshot.speed || randomBetween(42, 68),
     state: "walk",
     stateTimerMs: 0,
@@ -220,6 +222,10 @@ export function tickGooseMotion(
       return resumeWalkAfterTurn(nextSnapshot, bounds);
     }
 
+    // Switch sides during the symmetrical rear pose.
+    if (nextSnapshot.stateTimerMs >= turnFrames[2]) {
+      nextSnapshot.direction = nextSnapshot.targetX >= nextSnapshot.x ? 1 : -1;
+    }
     return settleAtFloor(nextSnapshot, bounds);
   }
 

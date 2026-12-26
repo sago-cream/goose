@@ -11,7 +11,7 @@
     StepForward,
     StepBack,
   } from "lucide-svelte";
-  import { flock, sheetName } from "$lib/goose/flock";
+  import { flock, isClassic, sheetName } from "$lib/goose/flock";
   import {
     animationFrames,
     frameAt,
@@ -22,7 +22,7 @@
   import Meadow from "./Meadow.svelte";
   import Sprite from "./Sprite.svelte";
   const clips = Object.keys(animationFrames) as GooseAnimationKey[];
-  let skin = $state<(typeof flock)[number]>(flock[1]);
+  let skin = $state<(typeof flock)[number]>(flock[0]);
   let clip = $state<GooseAnimationKey>("walk");
   let elapsed = $state(0),
     speed = $state(1),
@@ -53,7 +53,7 @@
         <Meadow />
         <div class="tag">{skin.name} <span>/</span> {clip}</div>
         <div class="shadow"></div>
-        <div class="actor" class:classic={skin.id === "goose"}>
+        <div class="actor" class:classic={isClassic(skin.id)}>
           <Sprite skin={skin.id} {clip} {elapsed} {flip} />
         </div>
       </div>
@@ -108,7 +108,7 @@
         >
           {#if skin.id === item.id}<i><Check size={14} strokeWidth={3} /></i
             >{/if}
-          <div class="thumb" class:classic={item.id === "goose"}>
+          <div class="thumb" class:classic={isClassic(item.id)}>
             <Sprite skin={item.id} {clip} {elapsed} {flip} />
           </div>
           {item.name}
@@ -329,7 +329,7 @@
   .cards,
   .clips {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(9, minmax(0, 1fr));
     gap: 14px;
   }
   .cards button {
@@ -371,6 +371,11 @@
     padding: 11px 0;
     text-transform: capitalize;
     border: 1px solid var(--border);
+  }
+  @media (max-width: 990px) {
+    .cards {
+      grid-template-columns: repeat(3, 1fr);
+    }
   }
   @media (max-width: 740px) {
     .wrap {
