@@ -16,7 +16,7 @@ Build a cross-platform desktop pet for macOS and Windows that lives in a transpa
 
 - Transparent always-on-top Tauri overlay window.
 - Focusless and click-through window setup.
-- PixiJS sprite renderer.
+- Shared sprite renderer and browser studio.
 - Typed goose motion states.
 - Sprite atlas validation.
 - Bun-based JavaScript tooling.

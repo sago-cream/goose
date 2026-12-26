@@ -1,0 +1,455 @@
+<script lang="ts">
+  import "@fontsource-variable/nunito";
+  import "@fontsource-variable/pixelify-sans";
+  import {
+    Download,
+    Pause,
+    Play,
+    FlipHorizontal2,
+    Check,
+    ChevronDown,
+    StepForward,
+    StepBack,
+  } from "lucide-svelte";
+  import { flock, sheetName } from "$lib/goose/flock";
+  import {
+    animationFrames,
+    frameAt,
+    GOOSE_RENDERING,
+  } from "$lib/goose/animationManifest";
+  import type { GooseAnimationKey } from "$lib/goose/types";
+  import { startClock } from "$lib/goose/clock";
+  import Meadow from "./Meadow.svelte";
+  import Sprite from "./Sprite.svelte";
+  const clips = Object.keys(animationFrames) as GooseAnimationKey[];
+  let skin = $state<(typeof flock)[number]>(flock[1]);
+  let clip = $state<GooseAnimationKey>("walk");
+  let elapsed = $state(0),
+    speed = $state(1),
+    flip = $state(false);
+  let playing = $state(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const count = $derived(animationFrames[clip].length);
+  const index = $derived(frameAt(clip, elapsed));
+  $effect(() => {
+    if (playing) return startClock((ms) => (elapsed += ms * speed));
+  });
+  function seek(frame: number) {
+    playing = false;
+    elapsed = Math.ceil(
+      (((frame + count) % count) * 1000) /
+        GOOSE_RENDERING.framesPerSecond[clip],
+    );
+  }
+</script>
+
+<main>
+  <div class="wrap">
+    <header>
+      <h1><span class="logo"><Sprite skin="goose" /></span>Goose Studio</h1>
+      <a href={"/assets/" + sheetName(skin.id)} download
+        ><Download size={18} />Download<span> sheet</span></a
+      >
+    </header>
+    <section aria-label="Animation preview">
+      <div class="scene">
+        <Meadow />
+        <div class="tag">{skin.name} <span>/</span> {clip}</div>
+        <div class="shadow"></div>
+        <div class="actor" class:classic={skin.id === "goose"}>
+          <Sprite skin={skin.id} {clip} {elapsed} {flip} />
+        </div>
+      </div>
+      <div class="controls">
+        <button aria-label="Previous frame" onclick={() => seek(index - 1)}
+          ><StepBack size={19} /></button
+        >
+        <button
+          class="primary"
+          aria-label={playing ? "Pause" : "Play"}
+          onclick={() => (playing = !playing)}
+          >{#if playing}<Pause fill="currentColor" size={18} />{:else}<Play
+              fill="currentColor"
+              size={18}
+            />{/if}</button
+        >
+        <button aria-label="Next frame" onclick={() => seek(index + 1)}
+          ><StepForward size={19} /></button
+        >
+        <div class="timeline">
+          {#each animationFrames[clip] as frame, i}
+            <button
+              aria-label={"Frame " + (i + 1)}
+              aria-pressed={i === index}
+              onclick={() => seek(i)}
+              ><span class:filled={i <= index}></span></button
+            >
+          {/each}
+        </div>
+        <output>{index + 1} / {count}</output>
+        <label
+          ><select aria-label="Playback speed" bind:value={speed}
+            >{#each [0.25, 0.5, 1, 1.5, 2] as rate}<option value={rate}
+                >{rate}×</option
+              >{/each}</select
+          ><ChevronDown size={14} /></label
+        >
+        <button
+          aria-label="Flip horizontally"
+          aria-pressed={flip}
+          onclick={() => (flip = !flip)}><FlipHorizontal2 size={20} /></button
+        >
+      </div>
+    </section>
+    <h2>Sprite set</h2>
+    <div class="cards">
+      {#each flock as item}
+        <button
+          aria-pressed={skin.id === item.id}
+          style:--tint={item.color}
+          onclick={() => (skin = item)}
+        >
+          {#if skin.id === item.id}<i><Check size={14} strokeWidth={3} /></i
+            >{/if}
+          <div class="thumb" class:classic={item.id === "goose"}>
+            <Sprite skin={item.id} />
+          </div>
+          {item.name}
+        </button>
+      {/each}
+    </div>
+    <h2>Animation</h2>
+    <div class="clips">
+      {#each clips as key}<button
+          aria-pressed={clip === key}
+          onclick={() => {
+            clip = key;
+            elapsed = 0;
+          }}>{key}</button
+        >{/each}
+    </div>
+  </div>
+</main>
+
+<style>
+  main {
+    --ink: #192940;
+    --blue: #305fe5;
+    --border: #dbe2ec;
+    color: var(--ink);
+    font:
+      700 16px "Nunito Variable",
+      sans-serif;
+    background: #f6f8fc;
+    min-height: 100dvh;
+  }
+  .wrap {
+    width: min(1056px, 92%);
+    margin: auto;
+    padding: 26px 0 44px;
+  }
+  header,
+  h1,
+  a,
+  .controls,
+  button,
+  label,
+  i {
+    display: flex;
+    align-items: center;
+  }
+  header {
+    justify-content: space-between;
+    margin-bottom: 22px;
+  }
+  h1,
+  h2 {
+    font:
+      700 36px "Pixelify Sans Variable",
+      monospace;
+    letter-spacing: -1.4px;
+    margin: 0;
+  }
+  h2 {
+    font-size: 24px;
+    letter-spacing: -0.6px;
+    margin: 23px 0 10px;
+  }
+  .logo {
+    width: 49px;
+    margin-left: -9px;
+    margin-right: 3px;
+  }
+  button,
+  a,
+  select {
+    cursor: pointer;
+    color: inherit;
+    font:
+      800 15px "Nunito Variable",
+      sans-serif;
+    background: white;
+    border: none;
+    border-radius: 10px;
+    justify-content: center;
+    transition:
+      background 0.12s,
+      box-shadow 0.12s;
+  }
+  button:hover,
+  select:hover {
+    background: #eff3fb;
+  }
+  a,
+  .primary,
+  .clips button[aria-pressed="true"] {
+    background: var(--blue);
+    color: white;
+  }
+  a {
+    padding: 11px 17px;
+    text-decoration: none;
+    box-shadow: 0 3px 0 #2044ac;
+  }
+  a :global(svg) {
+    margin-right: 9px;
+  }
+  a span {
+    margin-left: 4px;
+  }
+  a:hover,
+  .primary:hover {
+    background: #254bc1;
+  }
+  section {
+    background: white;
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow:
+      0 3px 10px #2339640b,
+      0 0 0 1px var(--border);
+  }
+  .scene {
+    width: 100%;
+    position: relative;
+    aspect-ratio: 3;
+    min-height: 255px;
+  }
+  .tag {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    background: #ffffffeb;
+    padding: 6px 13px;
+    border-radius: 9px;
+    text-transform: capitalize;
+    font-size: 14px;
+    box-shadow: 0 2px #24557820;
+  }
+  .tag span {
+    color: #94a4bb;
+    margin: 0 4px;
+  }
+  .actor,
+  .shadow {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .actor {
+    height: 67%;
+    aspect-ratio: 1;
+    bottom: 7%;
+  }
+  .actor.classic {
+    height: 53%;
+    bottom: 8%;
+  }
+  .shadow {
+    height: 4%;
+    bottom: 10.5%;
+    aspect-ratio: 8;
+    background: #34682755;
+    border-radius: 50%;
+  }
+  .controls {
+    padding: 14px 18px;
+    gap: 6px;
+  }
+  .controls button {
+    height: 38px;
+    width: 38px;
+    padding: 0;
+  }
+  .primary {
+    border-radius: 50%;
+  }
+  .controls > button[aria-pressed="true"] {
+    color: var(--blue);
+    background: #e9efff;
+  }
+  .timeline {
+    display: flex;
+    flex: 1;
+    margin: 0 12px;
+  }
+  .timeline button {
+    flex: 1;
+    background: none;
+    padding: 0 2px;
+    width: auto;
+  }
+  .timeline span {
+    height: 7px;
+    width: 100%;
+    background: #e4eaf3;
+    border-radius: 3px;
+  }
+  .timeline .filled,
+  .timeline button:hover span {
+    background: var(--blue);
+  }
+  output {
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  label {
+    position: relative;
+    margin: 0 6px 0 15px;
+  }
+  select {
+    appearance: none;
+    padding: 7px 24px 7px 10px;
+    border: 1px solid var(--border);
+    font-size: 14px;
+  }
+  label :global(svg) {
+    position: absolute;
+    right: 7px;
+    pointer-events: none;
+  }
+  .cards,
+  .clips {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 14px;
+  }
+  .cards button {
+    position: relative;
+    flex-direction: column;
+    padding: 8px 0 11px;
+    border-radius: 15px;
+    background: var(--tint);
+    border: 2px solid transparent;
+  }
+  .cards button:hover {
+    border-color: #9bb5ff;
+  }
+  .cards button[aria-pressed="true"] {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px #305fe51a;
+  }
+  i {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    color: white;
+    background: var(--blue);
+    border-radius: 50%;
+    padding: 3px;
+  }
+  .thumb {
+    width: 84px;
+  }
+  .thumb.classic {
+    width: 67px;
+    margin-top: 17px;
+  }
+  .clips {
+    grid-template-columns: repeat(7, 1fr);
+    gap: 10px;
+  }
+  .clips button {
+    padding: 11px 0;
+    text-transform: capitalize;
+    border: 1px solid var(--border);
+  }
+  @media (max-width: 740px) {
+    .wrap {
+      padding-top: 16px;
+    }
+    header {
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: clamp(20px, 6vw, 30px);
+      letter-spacing: -0.7px;
+    }
+    .logo {
+      width: 37px;
+      margin-right: 0;
+    }
+    a {
+      font-size: 13px;
+      padding: 9px 11px;
+    }
+    a span {
+      display: none;
+    }
+    .cards {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+    }
+    .thumb {
+      width: 68px;
+    }
+    .thumb.classic {
+      width: 54px;
+      margin-top: 14px;
+    }
+    .cards button {
+      padding: 4px 0 7px;
+      font-size: 14px;
+    }
+    .clips {
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+    }
+    .clips button {
+      font-size: 14px;
+    }
+    h2 {
+      margin: 16px 0 8px;
+      font-size: 21px;
+    }
+    .controls {
+      padding: 4px 9px 10px;
+      flex-wrap: wrap;
+      gap: 2px;
+    }
+    .timeline {
+      order: -1;
+      flex-basis: 100%;
+      margin: 0 4px;
+    }
+    .timeline button {
+      height: 29px;
+    }
+    output {
+      margin: auto;
+    }
+    label {
+      margin: 0;
+    }
+    .tag {
+      top: 10px;
+      left: 10px;
+      font-size: 12px;
+    }
+    i {
+      right: 4px;
+      top: 4px;
+      padding: 1px;
+    }
+  }
+</style>

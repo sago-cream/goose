@@ -1,21 +1,18 @@
-import type { Spritesheet, Texture } from "pixi.js";
 import type { GooseAnimationKey } from "./types";
-
-export const GOOSE_ATLAS_URL = "/assets/goose_spritesheet.json";
 
 export const GOOSE_RENDERING = {
   minimumViewportWidth: 220,
   minimumViewportHeight: 180,
   spriteScale: 0.6,
   floorOffset: 120,
-  animationSpeed: {
-    idle: 0.07,
-    walk: 0.13,
-    turn: 0.12,
-    inspect: 0.08,
-    honk: 0.12,
-    hydrate: 0.1,
-    alert: 0.12,
+  framesPerSecond: {
+    idle: 4.2,
+    walk: 7.8,
+    turn: 7.2,
+    inspect: 4.8,
+    honk: 7.2,
+    hydrate: 6,
+    alert: 7.2,
   },
 } as const;
 
@@ -71,21 +68,7 @@ export const animationFrames = {
   ],
 } satisfies Record<GooseAnimationKey, string[]>;
 
-export type GooseAnimationSet = Record<GooseAnimationKey, Texture[]>;
-
-export function buildGooseAnimations(sheet: Spritesheet): GooseAnimationSet {
-  return Object.fromEntries(
-    Object.entries(animationFrames).map(([animationName, frameNames]) => [
-      animationName,
-      frameNames.map((frameName) => {
-        const texture = sheet.textures[frameName];
-
-        if (!texture) {
-          throw new Error(`Missing goose sprite frame: ${frameName}`);
-        }
-
-        return texture;
-      }),
-    ]),
-  ) as GooseAnimationSet;
+export function frameAt(clip: GooseAnimationKey, elapsedMs: number) {
+  const fps = GOOSE_RENDERING.framesPerSecond[clip];
+  return Math.floor((elapsedMs * fps) / 1000) % animationFrames[clip].length;
 }

@@ -1,11 +1,9 @@
 # Asset Pipeline
 
-The app ships one runtime atlas:
-
-- `static/assets/goose_spritesheet.png`
-- `static/assets/goose_spritesheet.json`
-
-The atlas uses 128 by 128 pixel cells with transparent backgrounds. Pixi loads the JSON file and resolves texture names from the `frames` object.
+Each entry in `src/lib/goose/flock.ts` selects a transparent PNG in
+`static/assets/`. All six use the 128 by 128 pixel cells defined in
+`goose_spritesheet.json`. Its default image is Classic. To use a costume
+in an external atlas loader, set `meta.image` to the downloaded filename.
 
 ## Animation Clips
 
@@ -38,7 +36,7 @@ Run:
 bun run sprites:check
 ```
 
-The validator checks that required sprite groups exist, every frame stays inside atlas bounds, and every frame remains 128 by 128 pixels.
+For each sheet, the validator checks that required sprite groups exist, every frame stays inside atlas bounds, and every frame remains 128 by 128 pixels.
 
 ## Rebuilding
 
@@ -48,7 +46,7 @@ Run:
 bun run sprites:rebuild
 ```
 
-The rebuilder preserves the existing atlas JSON layout and redraws every frame from `tools/sprites/reference-goose.png`. That reference is the canonical pixel-art identity: tall upright neck, compact white body, black outline, orange beak, orange feet, and restrained grey feather shading. Rebuilds may add small pose offsets or beak-open variants, but they must not change the goose's style or proportions.
+The rebuilder preserves the existing atlas JSON layout and redraws every frame from `tools/sprites/reference-goose.png`. That reference is the canonical pixel-art identity: tall upright neck, compact white body, black outline, orange beak, orange feet, and restrained grey feather shading. Classic retains the original scale. Costumed sets leave room above the head by scaling the reference to 86 pixels tall. The rebuilder maps the hat and collar patterns in `tools/sprites/costumes.ts` to separate anchors on each pose.
 
 ## Refresh Rules
 

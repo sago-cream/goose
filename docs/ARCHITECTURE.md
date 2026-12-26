@@ -1,27 +1,33 @@
 # Architecture
 
-Goose is structured as a thin native overlay host with a Svelte/Pixi actor renderer. The goal is to keep OS integration isolated from animation and product behavior so reminders, tray controls, and opt-in cursor behavior can be added without turning the overlay route into a catch-all.
+SvelteKit produces a static browser app. The entry route selects one of two
+hosts. Both use the same Svelte sprite component and TypeScript playback code.
 
-## Runtime Flow
+## Browser studio
 
-1. Tauri starts the `overlay` webview window from `src-tauri/tauri.conf.json`.
-2. `src-tauri/src/overlay.rs` resizes the window to the active monitor and makes it transparent, always-on-top, focusless, and click-through.
-3. `src/routes/+page.svelte` mounts the transparent overlay shell.
-4. `GooseRenderer.svelte` creates a PixiJS application sized to the overlay host.
-5. `src/lib/goose/motion.ts` advances deterministic-enough ambient movement each Pixi tick.
-6. `src/lib/goose/animationManifest.ts` maps motion states to atlas textures.
+The default browser entry loads `Studio.svelte` on demand, including its
+fonts and icons. The studio owns the selected set, clip, speed, direction
+and playback time. Its controls use native buttons and a select for touch
+and keyboard access. `Meadow.svelte` draws a static pixel landscape once
+on a low-resolution canvas.
 
-## Boundaries
+## Desktop overlay
 
-- Native code owns window behavior, platform capability discovery, and future OS integrations.
-- Svelte owns DOM shell composition only.
-- Pixi owns sprite drawing and animation playback.
-- `src/lib/goose` owns goose-specific state, types, and animation contracts.
-- `tools/sprites` owns validation and future asset preparation scripts.
+Tauri configures the transparent, click-through window in
+`src-tauri/src/overlay.rs`. The route detects Tauri with `isTauri()`.
+A browser can also preview this mode with `?overlay` without native privileges.
+`GooseRenderer.svelte` measures the viewport and passes elapsed time to
+`motion.ts`. The returned position, direction, state and state timer drive
+the Classic goose. Window behavior stays in Rust.
 
-## Near-Term Work
+## Shared playback
 
-- Add a tray menu with pause, mute, and quit actions.
-- Add reminder state and native notification delivery.
-- Persist user settings before adding any disruptive interaction.
-- Add multi-monitor placement handling instead of using only the current or primary monitor.
+`clock.ts` owns the animation frame callback and returns a cancellation
+function. It caps elapsed time on resume so a background tab cannot cause
+a large jump. `animationManifest.ts` maps clip time to a looping frame.
+`Sprite.svelte` reads the shared atlas coordinates at build time and crops
+the selected sheet using CSS. The sprite needs no WebGL context or native
+API. The studio stops its clock while paused.
+
+The Playwright suite serves the production build and checks both entry modes
+in Chromium, Firefox and WebKit. Native window flags require separate OS testing.

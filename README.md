@@ -1,7 +1,11 @@
 # Goose
 
-A small desktop companion that wanders around your screen, with gentle
-hydration and posture reminders in development.
+Goose Studio previews six pixel-art geese in a browser. Choose Classic, Scout,
+Wizard, Sailor, Royal, or Berry, then play any of seven clips. Pause, step
+through frames, change speed, mirror the preview, or download the selected
+PNG sheet. The demo starts paused when reduced motion is enabled.
+
+The desktop companion uses the same player to wander around your screen.
 
 ## Status
 
@@ -15,7 +19,7 @@ development.
 - Tauri 2 for the transparent desktop shell.
 - Rust for native bootstrap and window configuration.
 - SvelteKit and TypeScript for the overlay surface.
-- PixiJS for sprite atlas rendering.
+- CSS sprite cropping and requestAnimationFrame for playback.
 - Bun for JavaScript package management and scripts.
 
 ## Repository Layout
@@ -23,7 +27,7 @@ development.
 ```text
 src/lib/goose/          Motion rules, sprite clips, and goose-specific types
 src/lib/components/     Svelte renderer host components
-src/routes/             Transparent overlay route
+src/routes/             Browser studio and desktop overlay entry point
 src-tauri/src/          Native bootstrap and overlay window setup
 static/assets/          Runtime sprite atlas and atlas JSON
 tools/sprites/          Asset validation utilities
@@ -38,6 +42,11 @@ Install dependencies:
 bun install
 ```
 
+Run the demo with `bun run dev` and open the printed URL. Add `?overlay` to
+preview the desktop animation in a browser. Use `bun run dev --host 0.0.0.0`
+on a trusted network to try the demo from a phone. For static hosting, run
+`bun run build` and serve `build/` at the site root.
+
 Run the desktop app:
 
 ```bash
@@ -49,6 +58,9 @@ Run checks:
 ```bash
 bun run check
 bun run sprites:check
+bun run build
+bunx playwright install chromium firefox webkit
+bunx playwright test
 cd src-tauri && cargo fmt --check
 cd src-tauri && env CARGO_TARGET_DIR=/tmp/goose-tauri-target cargo check
 ```
@@ -57,6 +69,9 @@ The temporary Cargo target avoids stale Tauri generated permission files from ol
 
 ## Assets
 
-The renderer loads `static/assets/goose_spritesheet.json`, which points at `goose_spritesheet.png`. Animation clips are declared in `src/lib/goose/animationManifest.ts` and validated by `bun run sprites:check`.
+All six PNGs share the frame coordinates in `static/assets/goose_spritesheet.json`. Animation clips are declared in `src/lib/goose/animationManifest.ts` and validated by `bun run sprites:check
+bun run build
+bunx playwright install chromium firefox webkit
+bunx playwright test`.
 
 See `docs/ASSET_PIPELINE.md` for sprite requirements and refresh rules.

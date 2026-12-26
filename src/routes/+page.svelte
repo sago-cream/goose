@@ -1,33 +1,25 @@
 <script lang="ts">
+  import { isTauri } from "@tauri-apps/api/core";
   import GooseRenderer from "$lib/components/GooseRenderer.svelte";
+
+  const overlay =
+    isTauri() || new URLSearchParams(location.search).has("overlay");
 </script>
 
 <svelte:head>
-  <title>Goose Overlay</title>
+  <title>{overlay ? "Goose Overlay" : "Goose Studio"}</title>
 </svelte:head>
 
-<main class="overlay-shell">
+{#if overlay}
   <GooseRenderer />
-</main>
+{:else}
+  {#await import("$lib/components/Studio.svelte") then { default: Studio }}
+    <Studio />
+  {/await}
+{/if}
 
 <style>
-  :global(html, body) {
-    --goose-overlay-width: 100vw;
-    --goose-overlay-height: 100vh;
-
+  :global(body) {
     margin: 0;
-    width: 100%;
-    height: 100%;
-    background: transparent;
-    overflow: hidden;
-  }
-
-  .overlay-shell {
-    position: fixed;
-    inset: 0;
-    width: var(--goose-overlay-width);
-    height: var(--goose-overlay-height);
-    background: transparent;
-    pointer-events: none;
   }
 </style>
