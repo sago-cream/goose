@@ -25,6 +25,8 @@ Build a cross-platform desktop pet for macOS and Windows that lives in a transpa
 - Scheduled hydration and posture cues with snooze, dismissal and acknowledgment.
 - Persistent deadlines, quiet hours and a tray menu for responses, pause and quit.
 
+- Mac and Windows installer builds, signed upgrade rehearsals and tag-driven releases.
+
 ## Later Milestones
 
 ### Native System Awareness
@@ -35,7 +37,6 @@ Build a cross-platform desktop pet for macOS and Windows that lives in a transpa
 
 ### Packaging and QA
 
-- Add packaging and release automation.
 - Validate multi-monitor, high-DPI, full-screen, and sleep/wake behavior.
 - Add logging for overlay and permission failures.
 
