@@ -303,7 +303,6 @@ export class Behavior {
         break;
       case "sleep":
         this.start("wake", a);
-        this.call = "sleepy";
         this.ignored = 0;
         break;
       case "flutter":
@@ -351,9 +350,11 @@ export class Behavior {
         this.nextCall = this.now + interval();
         if (!quiet)
           this.start(
-            (["chirp", "honk", "double", "long"] as const)[
-              Math.floor(Math.random() * 4)
-            ],
+            this.energy < 0.28
+              ? "sleepy"
+              : (["chirp", "honk", "double", "long"] as const)[
+                  Math.floor(Math.random() * 4)
+                ],
             a,
           );
       } else if (this.now >= this.nextFlight && b.height > 265) {

@@ -73,6 +73,7 @@ test("handling, missed chases, rest and quiet calls have bounded sequences", () 
   expect([...rest.seen]).toEqual(
     expect.arrayContaining(["sit", "sleep", "wake"]),
   );
+  expect(rest.brain.takeCall()).toBeUndefined();
   for (const quiet of [false, true]) {
     const call = setup();
     call.brain.nextCall = 0;
