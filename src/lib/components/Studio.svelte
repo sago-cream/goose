@@ -29,8 +29,8 @@
     speed = $state(1),
     flip = $state(false);
   let playing = $state(!matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const count = $derived(animationFrames[clip].length);
   const starts = $derived(frameStarts(skin.id, clip));
+  const count = $derived(starts.length - 1);
   const index = $derived(frameAt(starts, elapsed));
   $effect(() => {
     if (playing) return startClock((ms) => (elapsed += ms * speed));
@@ -80,7 +80,7 @@
           ><StepForward size={19} /></button
         >
         <div class="timeline">
-          {#each animationFrames[clip] as frame, i}
+          {#each starts.slice(0, -1) as _, i}
             <button
               aria-label={"Frame " + (i + 1)}
               aria-pressed={i === index}
@@ -110,7 +110,10 @@
         <button
           aria-pressed={skin.id === item.id}
           style:--tint={item.color}
-          onclick={() => (skin = item)}
+          onclick={() => {
+            skin = item;
+            elapsed = 0;
+          }}
         >
           {#if skin.id === item.id}<i><Check size={14} strokeWidth={3} /></i
             >{/if}

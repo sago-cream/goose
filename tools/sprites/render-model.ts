@@ -1,52 +1,26 @@
-import { chromium } from "@playwright/test";
-import { animationFrames } from "../../src/lib/goose/animationManifest";
-import atlas from "../../static/assets/goose_spritesheet.json";
-import { join } from "node:path";
+import { PNG } from "pngjs";
 import { writeFileSync } from "node:fs";
-import { build } from "esbuild";
-import type { createModel } from "../../src/lib/goose/model";
-
-const bundle = await build({
-  entryPoints: [join(import.meta.dir, "../../src/lib/goose/model.ts")],
-  bundle: true,
-  write: false,
-  format: "iife",
-  globalName: "geese",
-});
-const browser = await chromium.launch({
-  args: ["--enable-unsafe-swiftshader"],
-});
-try {
-  const page = await browser.newPage();
-  await page.addScriptTag({ content: bundle.outputFiles[0].text });
-  const png = await page.evaluate(
-    ({ atlas, clips }) => {
-      const model = (
-        window as unknown as { geese: { createModel: typeof createModel } }
-      ).geese.createModel(document.createElement("canvas"), 384);
-      const sheet = document.createElement("canvas");
-      sheet.width = atlas.meta.size.w;
-      sheet.height = atlas.meta.size.h;
-      const ctx = sheet.getContext("2d")!;
-      ctx.imageSmoothingQuality = "high";
-      for (const clip of Object.keys(clips) as (keyof typeof clips)[]) {
-        clips[clip].forEach((name, i) => {
-          const { x, y, w, h } =
-            atlas.frames[name as keyof typeof atlas.frames].frame;
-          model.draw(clip, i);
-          ctx.clearRect(x, y, w, h);
-          ctx.drawImage(model.canvas, x, y, w, h);
-        });
-      }
-      model.dispose();
-      return sheet.toDataURL().split(",")[1];
-    },
-    { atlas, clips: animationFrames },
-  );
-  writeFileSync(
-    join(import.meta.dir, "../../static/assets/sculpt_spritesheet.png"),
-    Buffer.from(png, "base64"),
-  );
-} finally {
-  await browser.close();
+import { join } from "node:path";
+import { renderPixels, resolution } from "../../src/lib/goose/model";
+import { rows, columns } from "../../src/lib/goose/pixelMotion";
+const sheet = new PNG({ width: 128 * columns, height: 128 * rows.length });
+for (const [row, clip] of rows.entries()) {
+  for (let frame = 0; frame < columns; frame++) {
+    const pixels = renderPixels(clip, frame);
+    for (let j = 0; j < pixels.length; j++) {
+      if (!pixels[j]) continue;
+      const x = frame * 128 + (j % resolution) * 2,
+        y = row * 128 + Math.floor(j / resolution) * 2;
+      for (const dy of [0, 1])
+        for (const dx of [0, 1])
+          sheet.data.writeUInt32BE(
+            pixels[j] * 256 + 255,
+            4 * ((y + dy) * sheet.width + x + dx),
+          );
+    }
+  }
 }
+writeFileSync(
+  join(import.meta.dir, "../../static/assets/sculpt_spritesheet.png"),
+  PNG.sync.write(sheet),
+);

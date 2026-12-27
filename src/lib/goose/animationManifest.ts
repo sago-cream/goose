@@ -1,3 +1,4 @@
+import { timing } from "./pixelMotion";
 import { isClassic, type Classic, type Skin } from "./flock";
 import type { GooseAnimationKey } from "./types";
 
@@ -133,7 +134,7 @@ export function frameStarts(skin: Skin, clip: GooseAnimationKey) {
   const starts = [0];
   const durations =
     skin === "sculpt"
-      ? classicTiming[clip]
+      ? timing[clip]
       : isClassic(skin)
         ? classicTiming[clip].map((ms) => Math.round(ms * cadence[skin]))
         : exposures[skin][clip];

@@ -1,10 +1,10 @@
 # Goose
 
-Goose Studio opens with a live 3D version of Classic. Drag the goose sideways
+Goose Studio opens with Pixel 3D, a rotatable pixel-art goose. Drag the goose sideways
 or focus it and use the arrow keys to inspect it. Press Home or choose Reset
-view to return to the original angle. The 3D download is a transparent PNG
-sheet rendered at the default angle. Browsers without WebGL 2 play this sheet
-automatically.
+view to return to the original angle. The Pixel 3D download contains 112 transparent
+frames rendered at the default angle. The desktop companion uses this sheet.
+The studio renders the same poses at any angle without WebGL.
 
 The other nine designs use sprites. Classic and its three close
 variants, Tuft, Biscuit, and Pebble, share a tall, white pixel-art silhouette.
@@ -12,8 +12,6 @@ Play any of seven clips to compare Classic’s waddle, Pip’s hop, Ink’s high
 wings, Brick’s stomp, and Wisp’s glide side by side. Pause, step
 through frames, change speed, mirror the preview, or download the selected
 PNG sheet. The demo starts paused when reduced motion is enabled.
-
-The desktop companion uses the same player to wander around your screen.
 
 ## Status
 
@@ -27,7 +25,7 @@ development.
 - Tauri 2 for the transparent desktop shell.
 - Rust for native bootstrap and window configuration.
 - SvelteKit and TypeScript for the overlay surface.
-- Three.js for the interactive model.
+- A 64 × 64 software renderer for Pixel 3D.
 - CSS sprite cropping and requestAnimationFrame for playback.
 - Bun for JavaScript package management and scripts.
 
@@ -78,7 +76,7 @@ The temporary Cargo target avoids stale Tauri generated permission files from ol
 
 ## Assets
 
-All ten PNGs share the frame coordinates in `static/assets/goose_spritesheet.json`.
+Pixel 3D uses a 16-column grid with one row per clip. The other nine PNGs share the coordinates in `static/assets/goose_spritesheet.json`.
 Animation clips are declared in `src/lib/goose/animationManifest.ts` and
 validated by `bun run sprites:check`.
 

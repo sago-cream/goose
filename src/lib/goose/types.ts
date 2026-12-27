@@ -33,5 +33,4 @@ export interface GooseMotionSnapshot {
   state: GooseMotionState;
   stateTimerMs: number;
   stateDurationMs: number;
-  gaitPhase: number;
 }

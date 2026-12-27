@@ -44,6 +44,10 @@ test("studio plays and exports each sprite set", async ({ page }) => {
 test("overlay runs without studio controls", async ({ page }) => {
   await page.goto("/?overlay");
   await expect(page.locator("span[aria-hidden]")).toBeVisible();
+  await expect(page.locator("span[aria-hidden]")).toHaveCSS(
+    "background-image",
+    /sculpt_spritesheet\.png/,
+  );
   await expect(page.getByRole("button")).toHaveCount(0);
 });
 
@@ -68,7 +72,7 @@ test("rotate the detailed goose while paused and restore its view", async ({
   ).toBeVisible();
 });
 
-test("3D retains playback when WebGL is unavailable", async ({ page }) => {
+test("Pixel 3D animates and rotates without WebGL", async ({ page }) => {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = new Proxy(original, {
@@ -78,12 +82,20 @@ test("3D retains playback when WebGL is unavailable", async ({ page }) => {
     });
   });
   await page.goto("/");
-  await expect(page.getByText("Sprite preview")).toBeVisible();
-  const sprite = page.locator(".actor span");
-  await expect(sprite).toBeVisible();
-  const position = await sprite.evaluate(
-    (s) => getComputedStyle(s).backgroundPosition,
-  );
-  await page.getByRole("button", { name: "Next frame" }).click();
-  await expect(sprite).not.toHaveCSS("background-position", position);
+  const canvas = page.getByRole("slider", { name: "Rotate goose" });
+  await expect(canvas).toHaveAttribute("data-ready", "true");
+  const image = () =>
+    canvas.evaluate((node) => (node as HTMLCanvasElement).toDataURL());
+  for (const action of ["hydrate", "honk"]) {
+    await page.getByRole("button", { name: action, exact: true }).click();
+    const rest = await image();
+    await page.getByRole("button", { name: "Frame 7", exact: true }).click();
+    const peak = await image();
+    expect(peak).not.toBe(rest);
+    await canvas.press("ArrowRight");
+    expect(await image()).not.toBe(peak);
+    await canvas.press("Home");
+    await page.getByRole("button", { name: "Frame 16", exact: true }).click();
+    expect(await image()).toEqual(rest);
+  }
 });

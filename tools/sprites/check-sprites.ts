@@ -1,3 +1,6 @@
+import { renderPixels, resolution } from "../../src/lib/goose/model";
+import { columns, rows, timing } from "../../src/lib/goose/pixelMotion";
+import assert from "node:assert/strict";
 import { flock, sheetName } from "../../src/lib/goose/flock";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -40,6 +43,55 @@ for (const { id } of flock) {
   );
   const spriteSheet = PNG.sync.read(readFileSync(spriteSheetPath));
 
+  if (id === "sculpt") {
+    assert.equal(spriteSheet.width, columns * 128);
+    assert.equal(spriteSheet.height, rows.length * 128);
+    for (const [row, clip] of rows.entries()) {
+      const starts = frameStarts(id, clip);
+      assert.equal(timing[clip].length, columns);
+      for (let i = 0; i < columns; i++) {
+        assert.equal(frameAt(starts, starts[i]), i);
+        const pixels = renderPixels(clip, i);
+        for (let j = 0; j < pixels.length; j++) {
+          const x = i * 128 + 2 * (j % resolution),
+            y = row * 128 + 2 * Math.floor(j / resolution);
+          const expected = pixels[j] ? pixels[j] * 256 + 255 : 0;
+          for (const offset of [
+            0,
+            1,
+            spriteSheet.width,
+            spriteSheet.width + 1,
+          ]) {
+            assert.equal(
+              spriteSheet.data.readUInt32BE(
+                (y * spriteSheet.width + x + offset) * 4,
+              ),
+              expected,
+              "Stale pixel sheet: run bun run sprites:3d",
+            );
+          }
+        }
+        for (let deg = 0; deg < 360; deg += 15) {
+          const view = renderPixels(clip, i, (deg * Math.PI) / 180);
+          assert(
+            !view.some(
+              (color, j) =>
+                color &&
+                (j < resolution ||
+                  j >= view.length - resolution ||
+                  j % resolution === 0 ||
+                  j % resolution === resolution - 1),
+            ),
+            clip + " " + i + " clips at " + deg + "°",
+          );
+        }
+      }
+    }
+    console.log(
+      "Pixel 3D OK: " + rows.length * columns + " frames checked at 24 angles",
+    );
+    continue;
+  }
   const requiredGroups = {
     goose_walk: 4,
     goose_actions: 8,

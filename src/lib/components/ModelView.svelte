@@ -2,41 +2,35 @@
   import { onMount } from "svelte";
   import type { GooseAnimationKey } from "$lib/goose/types";
   import { frameAt, frameStarts } from "$lib/goose/animationManifest";
-  import type { createModel } from "$lib/goose/model";
+  import { renderPixels, resolution } from "$lib/goose/model";
   let {
     elapsed,
     clip,
     flip,
   }: { elapsed: number; clip: GooseAnimationKey; flip: boolean } = $props();
-  let model = $state.raw<ReturnType<typeof createModel>>();
+  let context = $state.raw<CanvasRenderingContext2D>();
   let canvas = $state<HTMLCanvasElement>();
   let angle = $state(0);
   let drag: number | undefined;
   let failed = $state(false);
   const starts = $derived(frameStarts("sculpt", clip));
   onMount(() => {
-    let active = true;
-    import("$lib/goose/model")
-      .then(({ createModel }) => {
-        if (active && canvas) model = createModel(canvas);
-      })
-      .catch(() => {
-        failed = true;
-      });
-    return () => {
-      active = false;
-      model?.dispose();
-    };
+    context = canvas?.getContext("2d") ?? undefined;
+    failed = !context;
   });
+  const frame = $derived(frameAt(starts, elapsed));
   $effect(() => {
-    if (!model) return;
-    const i = frameAt(starts, elapsed);
-    const time = elapsed % starts[starts.length - 1];
-    model.draw(
-      clip,
-      i + (time - starts[i]) / (starts[i + 1] - starts[i]),
-      angle,
-    );
+    if (!context) return;
+    const pixels = renderPixels(clip, frame, angle);
+    const image = context.createImageData(resolution, resolution);
+    pixels.forEach((color, i) => {
+      if (!color) return;
+      image.data[4 * i] = color >>> 16;
+      image.data[4 * i + 1] = (color >>> 8) & 255;
+      image.data[4 * i + 2] = color & 255;
+      image.data[4 * i + 3] = 255;
+    });
+    context.putImageData(image, 0, 0);
   });
   function rotate(e: PointerEvent) {
     if (drag === undefined || !canvas?.hasPointerCapture(e.pointerId)) return;
@@ -58,7 +52,9 @@
 {:else}
   <canvas
     bind:this={canvas}
-    data-ready={model ? true : undefined}
+    width={resolution}
+    height={resolution}
+    data-ready={context ? true : undefined}
     class:flip
     role="slider"
     aria-label="Rotate goose"
@@ -75,13 +71,14 @@
     onlostpointercapture={() => (drag = undefined)}
     ondblclick={() => (angle = 0)}
   ></canvas>
-  {#if model}<button onclick={() => (angle = angle === 0 ? Math.PI / 2 : 0)}
+  {#if context}<button onclick={() => (angle = angle === 0 ? Math.PI / 2 : 0)}
       >{angle === 0 ? "Drag to rotate" : "Reset view"}</button
     >{/if}
 {/if}
 
 <style>
   canvas {
+    image-rendering: pixelated;
     position: absolute;
     bottom: 4%;
     left: 50%;

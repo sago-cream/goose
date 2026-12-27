@@ -34,7 +34,7 @@
     "px) translate(-50%,-100%)"}
 >
   <Sprite
-    skin="goose"
+    skin="sculpt"
     clip={actor.state}
     elapsed={actor.stateTimerMs}
     flip={actor.direction === -1}

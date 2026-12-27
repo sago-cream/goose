@@ -1,323 +1,279 @@
-import * as T from "three";
+import { pose, strideLength, viewScale, defaultYaw } from "./pixelMotion";
 import type { GooseAnimationKey } from "./types";
 
-// Cross sections run from belly to crown. Each ring specifies height,
-// fore/aft center, fore/aft radius and half-width in model space.
-const profile = [
-  [0.39, -0.08, 0.01, 0.01],
-  [0.42, -0.09, 0.32, 0.27],
-  [0.5, -0.11, 0.54, 0.41],
-  [0.66, -0.11, 0.72, 0.52],
-  [0.85, -0.1, 0.82, 0.56],
-  [1.05, -0.09, 0.86, 0.54],
-  [1.2, -0.04, 0.82, 0.47],
-  [1.29, 0.04, 0.71, 0.4],
-  [1.34, 0.15, 0.59, 0.35],
-  [1.39, 0.32, 0.4, 0.29],
-  [1.46, 0.45, 0.245, 0.24],
-  [1.61, 0.46, 0.21, 0.21],
-  [1.91, 0.44, 0.19, 0.19],
-  [2.15, 0.433, 0.19, 0.19],
-  [2.29, 0.437, 0.215, 0.21],
-  [2.36, 0.46, 0.268, 0.246],
-  [2.47, 0.48, 0.326, 0.288],
-  [2.6, 0.477, 0.335, 0.298],
-  [2.72, 0.461, 0.292, 0.263],
-  [2.81, 0.454, 0.2, 0.195],
-  [2.856, 0.458, 0.095, 0.09],
-  [2.866, 0.46, 0.001, 0.001],
+export const resolution = 64;
+type Point = [number, number, number];
+const ink = 0x201c30;
+const white = [0x969bb6, 0xc1cada, 0xe6e9ec, 0xfffdf3];
+const wing = [0x828da9, 0xaebdd0, 0xd8e0e7, 0xf8f7ee];
+const bill = [0xb9441c, 0xe9671d, 0xff9227, 0xffba42];
+const web = [0xa43520, 0xcf5019, 0xfb7821, 0xff9d30];
+const blue = [0x184e90, 0x267abe, 0x42b6dc, 0x89e7ef];
+
+const add = ([x, y, z]: Point, a: number, b: number, c: number): Point => [
+  x + a,
+  y + b,
+  z + c,
+];
+const mix = (a: Point, b: Point, t: number): Point => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
 ];
 
-function plumage() {
-  const count = 48;
-  const geometry = new T.BufferGeometry();
-  const points = new T.BufferAttribute(
-    new Float32Array(profile.length * count * 3),
-    3,
-  );
-  geometry.setAttribute("position", points);
-  const triangles: number[] = [];
-  profile.forEach((_, j) => {
-    if (!j) return;
-    for (let k = 0; k < count; k++) {
-      const a = (j - 1) * count + k,
-        b = (j - 1) * count + ((k + 1) % count);
-      triangles.push(a, a + count, b, b, a + count, b + count);
-    }
-  });
-  geometry.setIndex(triangles);
-  function bend(lean: number, nod: number, stretch: number) {
-    profile.forEach(([y, x, r, w], j) => {
-      const t = T.MathUtils.smoothstep(y, 1.32, 2.32);
-      const pitch = nod * T.MathUtils.smoothstep(y, 1.9, 2.42);
-      // Pivot the skull around the jaw as a unit. Rotating each ring
-      // in place would flatten the crown when the goose looks down.
-      const cy = y - 2.53;
-      const height = y + t * stretch + cy * (Math.cos(pitch) - 1);
-      const center = x + t * lean - cy * Math.sin(pitch);
-      for (let k = 0; k < count; k++) {
-        const theta = (k / count) * Math.PI * 2;
-        const dx = r * Math.cos(theta);
-        points.setXYZ(
-          j * count + k,
-          center + dx * Math.cos(pitch),
-          height + dx * Math.sin(pitch),
-          w * Math.sin(theta),
-        );
-      }
-    });
-    points.needsUpdate = true;
-    geometry.computeVertexNormals();
-    geometry.computeBoundingSphere();
+// Ray cast overlapping rounded volumes directly into a small depth buffer.
+// Keeping the outline in screen pixels gives it the same weight at every yaw.
+export function renderPixels(
+  clip: GooseAnimationKey,
+  frame: number,
+  angle = 0,
+) {
+  const p = pose(clip, frame);
+  const yaw = angle + defaultYaw - p.yaw;
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  const size = resolution;
+  const colors = new Uint32Array(size * size),
+    parts = new Uint8Array(size * size);
+  const depth = new Float32Array(size * size).fill(-Infinity);
+  function project([x, y, z]: Point): Point {
+    const d = z * c + x * s;
+    return [
+      32 + viewScale * (x * c - z * s),
+      57 - viewScale * (y * 0.99 - d * 0.138),
+      viewScale * (d * 0.99 + y * 0.138),
+    ];
   }
-  return { geometry, bend };
-}
-
-export function createModel(canvas: HTMLCanvasElement, size = 512) {
-  const renderer = new T.WebGLRenderer({
-    canvas,
-    alpha: true,
-    antialias: true,
-  });
-  renderer.setSize(size, size, false);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = T.PCFShadowMap;
-  const scene = new T.Scene();
-  const camera = new T.OrthographicCamera(-1.74, 1.74, 1.74, -1.74, 0.1, 30);
-  camera.position.set(0, 2.42, 9);
-  camera.lookAt(0, 1.47, 0);
-  const key = new T.DirectionalLight(0xfff3df, 1.88);
-  key.position.set(3, 6, 4);
-  key.castShadow = true;
-  Object.assign(key.shadow.camera, {
-    left: -2,
-    right: 2,
-    top: 3,
-    bottom: -2,
-    near: 0.1,
-    far: 16,
-  });
-  key.shadow.mapSize.set(1024, 1024);
-  key.shadow.normalBias = 0.012;
-  key.shadow.bias = -0.00035;
-  const rim = new T.DirectionalLight(0xe0f4ff, 1.86);
-  rim.position.set(-3, 4, -4);
-  scene.add(key, rim, new T.HemisphereLight(0xfffafa, 0xb9c8e4, 1.6));
-  const root = new T.Group(),
-    body = new T.Group(),
-    face = new T.Group();
-  scene.add(root);
-  root.add(body);
-  body.add(face);
-  const material = (color: number, roughness = 0.78) =>
-    new T.MeshStandardMaterial({ color, roughness });
-  const snow = material(0xfffcf2),
-    wing = material(0xf3f3ed),
-    feather = material(0xe2e6e9),
-    feet = material(0xff7418),
-    bill = material(0xff941f, 0.44),
-    dark = material(0x271e21, 0.18),
-    lip = material(0x6a2819),
-    glint = new T.MeshBasicMaterial({ color: 0xffffff });
-  const sphere = new T.SphereGeometry(1, 36, 24);
-  function part(
-    parent: T.Object3D,
-    mat: T.Material,
-    x: number,
-    y: number,
-    z: number,
-    a: number,
-    b: number,
-    c: number,
-    geometry: T.BufferGeometry = sphere,
+  // A spheroid is defined by its center and a local long axis. Solve
+  // the front intersection and use its gradient for four-tone lighting.
+  function oval(
+    center: Point,
+    axis: Point,
+    r: number,
+    palette: number[],
+    part = 1,
   ) {
-    const object = new T.Mesh(geometry, mat);
-    object.position.set(x, y, z);
-    object.scale.set(a, b, c);
-    object.receiveShadow = object.castShadow = true;
-    parent.add(object);
-    return object;
-  }
-  const skin = plumage();
-  part(body, snow, 0, 0, 0, 1, 1, 1, skin.geometry);
-  for (const k of [-1, 0, 1]) {
-    const tail = part(body, wing, -0.84, 1.14, k * 0.119, 0.396, 0.088, 0.106);
-    tail.rotation.z = -0.34;
-    tail.rotation.y = k * 0.19;
-  }
-  const jaw = new T.Group();
-  face.add(jaw);
-  jaw.position.set(0.215, -0.085, 0);
-  part(face, bill, 0.385, -0.026, 0, 0.297, 0.097, 0.163).rotation.z = -0.145;
-  part(face, bill, 0.284, 0.012, 0, 0.138, 0.129, 0.157);
-  part(jaw, lip, 0.218, -0.002, 0, 0.223, 0.023, 0.147);
-  part(jaw, feet, 0.213, -0.036, 0, 0.225, 0.048, 0.144);
-  const drop = part(
-    face,
-    material(0x349bfa, 0.16),
-    0.61,
-    -0.206,
-    0,
-    0.061,
-    0.097,
-    0.061,
-  );
-  const sides = [-1, 1].map((sign) => {
-    const eye = part(
-      face,
-      dark,
-      0.153,
-      0.048,
-      sign * 0.251,
-      0.058,
-      0.065,
-      0.04,
-    );
-    const shine = part(
-      face,
-      glint,
-      0.167,
-      0.072,
-      sign * 0.285,
-      0.014,
-      0.014,
-      0.009,
-    );
-    part(
-      face,
-      lip,
-      0.382,
-      0.032,
-      sign * 0.118,
-      0.036,
-      0.012,
-      0.012,
-    ).rotation.z = -0.17;
-    const panel = new T.Group();
-    panel.position.set(0.17, 1.045, sign * 0.428);
-    body.add(panel);
-    part(panel, wing, -0.31, -0.022, 0, 0.56, 0.33, 0.17).rotation.z = -0.12;
-    for (let i = 0; i < 4; i++) {
-      const plume = part(
-        panel,
-        feather,
-        -0.785 + i * 0.096,
-        0.114 - i * 0.074,
-        sign * (0.035 + 0.029 * i),
-        0.335,
-        0.085,
-        0.082,
-      );
-      plume.rotation.z = -0.24 + i * 0.046;
-    }
-    for (let i = 0; i < 3; i++) {
-      part(
-        panel,
-        wing,
-        -0.555 + i * 0.13,
-        0.035 - i * 0.065,
-        sign * 0.137,
-        0.23,
-        0.093,
-        0.066,
-      ).rotation.z = -0.24;
-    }
-    const leg = part(
-      root,
-      feet,
-      0,
-      0,
-      sign * 0.196,
-      0.059,
-      0.3,
-      0.059,
-      new T.CylinderGeometry(0.93, 1, 2, 20),
-    );
-    const foot = new T.Group();
-    root.add(foot);
-    part(foot, feet, 0.121, 0.035, 0, 0.216, 0.054, 0.139);
-    for (const toe of [-1, 0, 1]) {
-      const web = part(
-        foot,
-        feet,
-        0.176,
-        0.032,
-        toe * 0.09,
-        0.186,
-        0.04,
-        0.056,
-      );
-      web.rotation.y = -toe * 0.36;
-    }
-    return { eye, shine, panel, leg, foot, sign };
-  });
-  function draw(clip: GooseAnimationKey, frame: number, angle = 0) {
-    // Interpolate the very same key poses used to bake the PNG.
-    function sample(action: GooseAnimationKey, values: number[]) {
-      if (clip !== action) return 0;
-      const i = Math.floor(frame) % values.length,
-        u = frame % 1;
-      return T.MathUtils.lerp(
-        values[i],
-        values[(i + 1) % values.length],
-        u * u * (3 - 2 * u),
-      );
-    }
-    const walk = clip === "walk" ? (frame * Math.PI) / 4 : 0;
-    const stride = Math.sin(walk),
-      bob = Math.sin(walk) ** 2;
-    const breath = sample("idle", [0, 1, 0.3, 0]),
-      blink = sample("idle", [0, 0, 1, 0]);
-    const turn = sample("turn", [0, 0.52, 1, 0]),
-      inspect = sample("inspect", [0, 0.45, 1, 0]);
-    const call = sample("honk", [0, -0.18, 1, 0.81, 0.28, 0]),
-      sip = sample("hydrate", [0, 0.52, 1, 0.35, 0]),
-      alert = sample("alert", [0, 1, 0.5, 0]);
-    root.rotation.y = angle - 0.5 + turn * (Math.PI / 2 + 0.5) + stride * 0.085;
-    body.position.y = 0.055 * bob + 0.028 * breath + 0.048 * alert;
-    body.position.z = -0.047 * stride;
-    const lean = 0.39 * inspect + 0.108 * sip + 0.04 * stride;
-    const pitch = -0.5 * inspect + 0.26 * call - 0.31 * sip;
-    const stretch =
-      -0.18 * inspect -
-      0.084 * sip +
-      0.095 * call +
-      0.094 * alert +
-      0.01 * breath;
-    skin.bend(lean, pitch, stretch);
-    face.position.set(0.47 + lean, 2.53 + stretch, 0);
-    face.rotation.z = pitch;
-    jaw.rotation.z = -Math.max(0, call) * 0.43;
-    drop.visible = sip > 0.15;
-    drop.position.y = -0.18 - sip * 0.105;
-    for (const { eye, shine, panel, leg, foot, sign } of sides) {
-      eye.scale.y = 0.065 * (1 - 0.94 * blink);
-      shine.visible = blink < 0.6;
-      panel.rotation.z = -0.13 * alert + 0.055 * stride * sign;
-      panel.rotation.y = sign * (0.04 + 0.47 * alert + 0.07 * call);
-      const phase = walk + (sign === 1 ? 0 : Math.PI);
-      const lift = Math.max(0, Math.sin(phase)) ** 2;
-      const x = -0.054 - 0.205 * Math.cos(phase),
-        y = 0.025 + 0.172 * lift;
-      foot.position.set(x, y, sign * 0.196);
-      foot.rotation.z = lift * 0.26;
-      const dx = x + 0.05,
-        dy = 0.613 + body.position.y - y;
-      leg.position.set((x - 0.05) / 2, y + dy / 2, sign * 0.196);
-      leg.scale.y = Math.hypot(dx, dy) / 2;
-      leg.rotation.z = Math.atan2(dx, dy);
-    }
-    renderer.render(scene, camera);
-  }
-  function dispose() {
-    scene.traverse((o) => {
-      if (o instanceof T.Mesh) {
-        o.geometry.dispose();
-        o.material.dispose();
+    r *= viewScale;
+    const [cx, cy, cz] = project(center);
+    const [ax, ay, az] = project(add(center, ...axis));
+    const u = ax - cx,
+      v = ay - cy,
+      w = az - cz;
+    const len2 = u * u + v * v + w * w;
+    const k = ((r * r) / len2 - 1) / len2;
+    const a = 1 + k * w * w;
+    const width = Math.sqrt(r * r + (1 - (r * r) / len2) * u * u);
+    const height = Math.sqrt(r * r + (1 - (r * r) / len2) * v * v);
+    for (
+      let y = Math.max(0, Math.floor(cy - height));
+      y < Math.min(size, cy + height);
+      y++
+    ) {
+      for (
+        let x = Math.max(0, Math.floor(cx - width));
+        x < Math.min(size, cx + width);
+        x++
+      ) {
+        const dx = x + 0.5 - cx,
+          dy = y + 0.5 - cy,
+          q = dx * u + dy * v;
+        const b = k * q * w,
+          disc = b * b - a * (dx * dx + dy * dy + k * q * q - r * r);
+        if (disc < 0) continue;
+        const dz = (Math.sqrt(disc) - b) / a,
+          j = y * size + x;
+        if (cz + dz < depth[j]) continue;
+        const f = k * (q + w * dz),
+          nx = dx + u * f,
+          ny = dy + v * f,
+          nz = dz + w * f;
+        const light =
+          (-0.36 * nx - 0.81 * ny + 0.46 * nz) / Math.hypot(nx, ny, nz);
+        colors[j] =
+          palette[
+            light < -0.48 ? 0 : light < -0.12 ? 1 : light < 0.26 ? 2 : 3
+          ] ?? palette[0];
+        depth[j] = cz + dz;
+        parts[j] = part;
       }
-    });
-    key.shadow.dispose();
-    renderer.dispose();
+    }
   }
-  return { draw, dispose, canvas };
+  const ball = (a: Point, r: number, palette: number[], part = 1) =>
+    oval(a, [r, 0, 0], r, palette, part);
+  function link(a: Point, b: Point, r: number, palette: number[], part = 1) {
+    const dx = b[0] - a[0],
+      dy = b[1] - a[1],
+      dz = b[2] - a[2];
+    const scale = 0.5 + r / Math.hypot(dx, dy, dz);
+    oval(
+      mix(a, b, 0.5),
+      [dx * scale, dy * scale, dz * scale],
+      r,
+      palette,
+      part,
+    );
+  }
+  const body: Point = [-3 + p.x, 17 + p.y, p.z];
+  const head: Point = [p.headX, p.headY + p.y - 1, p.headZ + p.z];
+  for (const sign of [-1, 1]) {
+    const ankle: Point = [
+      -1 + sign * (clip === "walk" ? (strideLength / 2) * p.step : -3.1),
+      1.7 + Math.max(0, p.lift * sign) * 5 + Math.max(0, p.plant * sign),
+      sign * 4.4,
+    ];
+    link(add(body, 1 - sign * 1.3, -9, sign * 4), ankle, 1.18, web, 3);
+    const toe = add(ankle, 3, -0.34 + Math.max(0, p.lift * sign), sign * 0.45);
+    oval(toe, [0, 1.05, 0], 3.08, web, 3);
+    for (const k of [-1, 0, 1])
+      link(
+        ankle,
+        add(toe, 2.5 - Math.abs(k) * 0.55, 0, k * 2.1),
+        0.84,
+        bill,
+        3,
+      );
+  }
+  oval(body, [15.1 + p.chest, 0.5, 0], 10.35 + p.chest * 0.36, white);
+  oval(add(body, 7, 2, 0), [1, 9.4 + p.chest, 0], 8.25 + p.chest * 0.45, white);
+  for (const k of [-1, 0, 1])
+    link(
+      add(body, -10, 3, k * 1.7),
+      add(body, -17, 7 + p.tail, k * 3),
+      2.1,
+      white,
+    );
+  // A curved spine lets the head descend below the shoulder without
+  // squashing the cranium or stretching the wing.
+  const shoulder = add(body, 9, 6, 0);
+  const low = Math.max(0, (42 - p.headY) / 28);
+  const controlA = add(shoulder, 1 + 8 * low, 10 - 3 * low, 0);
+  const controlB = add(head, -2 - 3 * low, -10 + 17 * low, 0);
+  for (let n = 0; n <= 30; n++) {
+    const t = n / 30;
+    const a = mix(shoulder, controlA, t),
+      b = mix(controlA, controlB, t),
+      d = mix(controlB, head, t);
+    const point = mix(mix(a, b, t), mix(b, d, t), t);
+    const swallow = clip === "hydrate" ? (13 - frame) * 0.35 : 0.8;
+    const r =
+      3.56 +
+      1.9 * (1 - t) ** 5 +
+      p.throat * Math.exp(-((t - swallow) ** 2) * 36);
+    ball(point, r, white);
+  }
+  for (const sign of [-1, 1]) {
+    const base = add(body, 0, 1 + sign * p.roll * 10, sign * 8.8);
+    const reach = sign * (1.6 + 10 * p.wing);
+    oval(base, [10.7, -1.4, -reach * 0.45], 5.28, wing, 2);
+    for (let k = 0; k < 3; k++) {
+      link(
+        add(base, -1, 1 - k * 1.5, sign * 2),
+        add(
+          base,
+          -13 + k * 2,
+          4 - k * 2.7 + p.tail * 0.33 + p.wing * (10 - 2 * k),
+          reach,
+        ),
+        1.98,
+        wing,
+        2,
+      );
+    }
+    oval(
+      add(base, 0.3, 0.9, sign * 1.3),
+      [8.8, -1, -reach * 0.38],
+      4.35,
+      white,
+      2,
+    );
+  }
+  const f = p.glance,
+    pitch = p.pitch;
+  function local(x: number, y: number, z: number): Point {
+    const a = x * Math.cos(pitch) - y * Math.sin(pitch);
+    return add(
+      head,
+      a * Math.cos(f) - z * Math.sin(f),
+      x * Math.sin(pitch) + y * Math.cos(pitch),
+      a * Math.sin(f) + z * Math.cos(f),
+    );
+  }
+  oval(head, [0, 6.25, 0], 6.55, white, 4);
+  for (const sign of [-1, 1]) {
+    const eye = local(2.5, 1, sign * 6.2);
+    const [ex, ey, ez] = project(eye);
+    // Snap the glint and eyelid to one shared pixel anchor.
+    const px = Math.round(ex) - 1,
+      py = Math.round(ey);
+    for (let y = p.blink ? 0 : -1; y <= (p.blink ? 0 : 1); y++)
+      for (let x = 0; x < 2; x++) {
+        const j = (py + y) * size + px + x;
+        if (depth[j] > ez + 1.15) continue;
+        colors[j] = x === 0 && y === -1 ? 0x77768a : ink;
+        parts[j] = 5;
+        depth[j] = ez + 1.15;
+      }
+  }
+  const hinge = local(4.6, -1.55, 0);
+  const tip = local(
+    5 + 6.3 * Math.cos(p.jaw),
+    -1.82 - 6.3 * Math.sin(p.jaw),
+    0,
+  );
+  link(hinge, tip, 1.21, web, 6);
+  if (p.jaw > 0.18)
+    link(local(5, -1.3, 0), mix(hinge, tip, 0.7), 1.05, [0xad3847], 6);
+  link(local(4.9, 0.05, 0), local(11.3, -0.5, 0), 1.86, bill, 7);
+  for (const sign of [-1, 1])
+    ball(local(7.6, 0.46, sign * 1.59), 0.58, [0x953e21], 7);
+  if (p.bowl > 0) {
+    const bowl: Point = [21, 0, 0];
+    const h = 5 * p.bowl;
+    for (let j = 1; j <= Math.ceil(h); j++)
+      oval(
+        add(bowl, 0, Math.min(j, h), 0),
+        [0, 1.1, 0],
+        (5.7 + j * 0.3) * p.bowl,
+        j === 1 ? [0x205391] : [0x2464a2, 0x2684c8, 0x2e9bd8, 0x54bbf1],
+        8,
+      );
+    oval(add(bowl, 0, h + 0.5, 0), [0, 0.74, 0], 7.2 * p.bowl, [0x155f93], 8);
+    oval(add(bowl, 0, h + 1.38, 0), [0, 0.55, 0], 6.35 * p.bowl, [0x61e1ff], 8);
+    if (p.ripple)
+      for (const sign of [-1, 1])
+        ball(
+          add(bowl, sign * (2 + p.ripple), h + 2 + (p.ripple === 2 ? 2 : 0), 2),
+          0.95,
+          blue,
+          8,
+        );
+  }
+  if (p.call && Math.abs(Math.cos(yaw)) > 0.55) {
+    for (const a of [-0.58, 0, 0.58]) {
+      const x = 14 + p.call,
+        y = -2.5;
+      link(
+        local(x, y + 6 * a, 0),
+        local(x + 2, y + 9 * a, 0),
+        0.58,
+        [0xffc348],
+        9,
+      );
+    }
+  }
+  const out = new Uint32Array(colors.length);
+  for (let j = 0; j < colors.length; j++) {
+    const id = parts[j];
+    let color = colors[j];
+    for (const n of [j - 1, j + 1, j - size, j + size]) {
+      if (!id && parts[n]) color = parts[n] === 9 ? 0x86411c : ink;
+      if (!id || !parts[n] || id === parts[n]) continue;
+      if (id === 2 && parts[n] === 1 && depth[j] > depth[n] + 1.2)
+        color = 0x65708f;
+      if ((id === 7 && parts[n] === 6) || (id === 6 && parts[n] === 4))
+        color = 0x803220;
+    }
+    out[j] = color;
+  }
+  return out;
 }

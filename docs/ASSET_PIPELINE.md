@@ -1,11 +1,24 @@
 # Asset Pipeline
 
 Each entry in `src/lib/goose/flock.ts` selects a transparent PNG in
-`static/assets/`. All ten use the 128 by 128 pixel cells defined in
+`static/assets/`. Nine sets use the 128 by 128 pixel cells defined in
 `goose_spritesheet.json`. Its default image is Classic. To use another set
 in an external atlas loader, set `meta.image` to the downloaded filename.
 
-## Animation Clips
+## Pixel 3D
+
+The Pixel 3D sheet has 16 columns and seven rows in idle, walk, turn,
+inspect, honk, hydrate and alert order. Each cell is 128 × 128 pixels,
+with every 64 × 64 model pixel expanded to a 2 × 2 block. Use
+`src/lib/goose/pixelMotion.ts` for the frame durations in milliseconds.
+The drink includes a bowl and water ripples. The two honks use short
+bursts of accent marks. The exported view is the default camera angle.
+
+Run `bun run sprites:3d` to regenerate the PNG directly from the model.
+The validator compares the sheet against each rendered frame and checks
+the silhouette for clipping at 24 viewing angles.
+
+## Other animation clips
 
 Clip definitions live in `src/lib/goose/animationManifest.ts`.
 
@@ -54,14 +67,6 @@ have a drawing function in `tools/sprites/birds.ts`. A shared frame name
 selects the action. Each drawing defines its own proportions, joints and
 walk cycle. The rebuilder renders the drawings to PNG using resvg. Pip,
 Ink, Fold and Wisp also ship vector previews for the enlarged stage.
-
-The tenth set is the 3D model in `src/lib/goose/model.ts`. After changing
-its geometry, lighting or key poses, run `bunx playwright install chromium`
-once and then `bun run sprites:3d` to regenerate `sculpt_spritesheet.png`.
-This separate step renders each pose in Chromium with software WebGL,
-downsamples it to the common grid, and preserves transparency. The checked-in
-sheet works without Chromium or Three.js at playback time. Use
-`bun run sprites:check` to validate the result.
 
 Frame durations are in `src/lib/goose/animationManifest.ts`. Use
 `frameStarts(set, clip)` to get each frame's starting time in milliseconds

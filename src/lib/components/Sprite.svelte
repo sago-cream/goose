@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { rows, columns } from "$lib/goose/pixelMotion";
   import atlas from "../../../static/assets/goose_spritesheet.json";
   import { previewName, pixelArt, type Skin } from "$lib/goose/flock";
   import {
@@ -19,20 +20,33 @@
     flip?: boolean;
   } = $props();
   const starts = $derived(frameStarts(skin, clip));
-  const name = $derived(animationFrames[clip][frameAt(starts, elapsed)]);
-  const frame = $derived(atlas.frames[name as keyof typeof atlas.frames].frame);
-  const { w, h } = atlas.meta.size;
+  const frame = $derived.by(() => {
+    const i = frameAt(starts, elapsed);
+    if (skin === "sculpt")
+      return {
+        x: i / (columns - 1),
+        y: rows.indexOf(clip) / (rows.length - 1),
+        cols: columns,
+        rows: rows.length,
+      };
+    const name = animationFrames[clip][i] as keyof typeof atlas.frames;
+    const rect = atlas.frames[name].frame;
+    const { w, h } = atlas.meta.size;
+    return {
+      x: rect.x / (w - rect.w),
+      y: rect.y / (h - rect.h),
+      cols: w / rect.w,
+      rows: h / rect.h,
+    };
+  });
 </script>
 
 <span
   class:pixel={pixelArt(skin)}
   aria-hidden="true"
   style:background-image={"url(/assets/" + previewName(skin) + ")"}
-  style:background-size={(w / frame.w) * 100 + "% " + (h / frame.h) * 100 + "%"}
-  style:background-position={(frame.x / (w - frame.w)) * 100 +
-    "% " +
-    (frame.y / (h - frame.h)) * 100 +
-    "%"}
+  style:background-size={frame.cols * 100 + "% " + frame.rows * 100 + "%"}
+  style:background-position={frame.x * 100 + "% " + frame.y * 100 + "%"}
   style:transform={flip ? "scaleX(-1)" : ""}
 ></span>
 

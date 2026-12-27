@@ -11,11 +11,11 @@ and playback time. Its controls use native buttons and a select for touch
 and keyboard access. `Meadow.svelte` draws a static pixel landscape once
 on a low-resolution canvas.
 
-The 3D set loads Three.js on demand in `ModelView.svelte`. The same frame
-boundaries drive both the PNG and the live model. The model interpolates
-between poses and applies the viewer’s rotation independently of clip time.
-If WebGL initialization fails the sprite remains visible. The desktop
-overlay loads neither the studio nor the model.
+Pixel 3D uses `model.ts` to project the goose onto a 64 × 64 grid.
+The depth buffer determines visible surfaces and a small color palette
+shades the feathers, bill and feet. `ModelView.svelte` updates a 2D canvas
+when the active frame or viewing angle changes. The studio and the PNG
+generator share pose data from `pixelMotion.ts`.
 
 ## Desktop overlay
 
@@ -24,7 +24,8 @@ Tauri configures the transparent, click-through window in
 A browser can also preview this mode with `?overlay` without native privileges.
 `GooseRenderer.svelte` measures the viewport and passes elapsed time to
 `motion.ts`. The returned position, direction, state and state timer drive
-the Classic goose. Window behavior stays in Rust.
+the exported Pixel 3D sprite. A turn flips the sprite when it faces away.
+Inspection, honking and drinking run for one full cycle each. Window behavior stays in Rust.
 
 ## Shared playback
 
