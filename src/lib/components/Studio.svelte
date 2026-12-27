@@ -2,6 +2,7 @@
   import "@fontsource-variable/nunito";
   import "@fontsource-variable/pixelify-sans";
   import {
+    Monitor,
     GlassWater,
     PersonStanding,
     Download,
@@ -24,6 +25,12 @@
   import { startClock } from "$lib/goose/clock";
   import Meadow from "./Meadow.svelte";
   import Sprite from "./Sprite.svelte";
+  import GooseRenderer from "./GooseRenderer.svelte";
+  let pet = $state(false);
+  function togglePet() {
+    preview();
+    pet = !pet;
+  }
   let demo = $state<BreakKind>();
   let reply = $state<Response>();
   let time = $state(0);
@@ -61,10 +68,20 @@
   }
 </script>
 
-<main>
+<svelte:window
+  onkeydown={(event) => {
+    if (event.key === "Escape" && pet) pet = false;
+  }}
+/>
+<main class:pet>
   <div class="wrap">
     <header>
       <h1><span class="logo"><Sprite /></span>Goose Studio</h1>
+      <button class="show" aria-pressed={pet} onclick={togglePet}
+        ><Monitor size={18} />{pet
+          ? "Hide desktop pet"
+          : "Show desktop pet"}</button
+      >
       <a href="/assets/classic_spritesheet.png" download
         ><Download size={18} />Download<span> sheet</span></a
       >
@@ -153,18 +170,27 @@
         </div>
       {/if}
 
-      <div class="breaks">
-        <strong>Try a reminder</strong>
-        <button aria-pressed={demo === "water"} onclick={() => preview("water")}
-          ><GlassWater size={17} />Water break</button
-        >
-        <button
-          aria-pressed={demo === "posture"}
-          onclick={() => preview("posture")}
-          ><PersonStanding size={17} />Posture break</button
-        >
-        {#if demo}<button onclick={() => preview()}>End preview</button>{/if}
-      </div>
+      {#if pet}
+        <div class="explain">
+          The goose roams this tab. In the desktop app it walks over your other
+          windows. Use the tray to try a break or respond.
+        </div>
+      {:else}
+        <div class="breaks">
+          <strong>Try a reminder</strong>
+          <button
+            aria-pressed={demo === "water"}
+            onclick={() => preview("water")}
+            ><GlassWater size={17} />Water break</button
+          >
+          <button
+            aria-pressed={demo === "posture"}
+            onclick={() => preview("posture")}
+            ><PersonStanding size={17} />Posture break</button
+          >
+          {#if demo}<button onclick={() => preview()}>End preview</button>{/if}
+        </div>
+      {/if}
     </section>
     <h2>Animation</h2>
     <div class="clips">
@@ -178,6 +204,7 @@
         >{/each}
     </div>
   </div>
+  {#if pet}<GooseRenderer showcase onhide={() => (pet = false)} />{/if}
 </main>
 
 <style>
@@ -209,6 +236,27 @@
   header {
     justify-content: space-between;
     margin-bottom: 22px;
+  }
+  .show {
+    margin-left: auto;
+    margin-right: 12px;
+    padding: 10px 14px;
+    gap: 8px;
+    border: 1px solid #c5d4f5;
+    color: #254bc1;
+    box-shadow: 0 2px #dce5f7;
+  }
+  .show[aria-pressed="true"] {
+    background: #e6edff;
+    border-color: #789cff;
+  }
+  .explain {
+    padding: 14px 18px;
+    border-top: 1px solid var(--border);
+    font-size: 14px;
+  }
+  .pet .wrap {
+    padding-bottom: 165px;
   }
   h1,
   h2 {
@@ -465,7 +513,13 @@
     .wrap {
       padding-top: 16px;
     }
+    .show {
+      order: 3;
+      width: 100%;
+      margin: 12px 0 0;
+    }
     header {
+      flex-wrap: wrap;
       margin-bottom: 16px;
     }
     h1 {

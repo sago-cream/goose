@@ -21,24 +21,32 @@
     type Response,
   } from "$lib/goose/reminders";
   import Sprite from "./Sprite.svelte";
+  let {
+    showcase = false,
+    onhide,
+  }: { showcase?: boolean; onhide?: () => void } = $props();
   const native = isTauri(),
     size = 128 * settings.spriteScale;
   const key = "goose.reminders.v1";
   const plan = schedule(Date.now());
-  try {
-    const stored = JSON.parse(localStorage.getItem(key) ?? "null");
-    if (
-      stored &&
-      Number.isFinite(stored.water) &&
-      Number.isFinite(stored.posture) &&
-      typeof stored.paused === "boolean" &&
-      typeof stored.quiet === "boolean"
-    )
-      Object.assign(plan, stored);
-  } catch {
-    /* Private browsing can disable storage. */
+  function restore() {
+    if (showcase) return;
+    try {
+      const stored = JSON.parse(localStorage.getItem(key) ?? "null");
+      if (
+        stored &&
+        Number.isFinite(stored.water) &&
+        Number.isFinite(stored.posture) &&
+        typeof stored.paused === "boolean" &&
+        typeof stored.quiet === "boolean"
+      )
+        Object.assign(plan, stored);
+    } catch {
+      /* Private browsing can disable storage. */
+    }
   }
   function save() {
+    if (showcase) return;
     try {
       localStorage.setItem(key, JSON.stringify(plan));
     } catch {
@@ -48,7 +56,11 @@
   function measure() {
     const width = Math.max(innerWidth, settings.minimumViewportWidth);
     const height = Math.max(innerHeight, settings.minimumViewportHeight);
-    return { width, height, floorY: height - settings.floorOffset };
+    return {
+      width,
+      height,
+      floorY: height - (showcase ? 58 : settings.floorOffset),
+    };
   }
   const initial = measure();
   let bounds = $state.raw(initial);
@@ -60,8 +72,16 @@
     until = 0,
     started = 0,
     manual = false;
-  const current = $derived(kind ? cue(kind, time, reply) : undefined);
-  const x = $derived(actor.x + (current?.travel ?? 0) * size * actor.direction);
+  const current = $derived(kind ? cue(kind, time, reply, showcase) : undefined);
+  const x = $derived(
+    Math.max(
+      size / 2,
+      Math.min(
+        bounds.width - size / 2,
+        actor.x + (current?.travel ?? 0) * size * actor.direction,
+      ),
+    ),
+  );
   function resize() {
     bounds = measure();
     actor = reconcileGooseMotionBounds(actor, bounds);
@@ -143,6 +163,7 @@
     if (next) begin(next);
   }
   onMount(() => {
+    restore();
     save();
     check();
     const events = native
@@ -166,6 +187,8 @@
 
 <svelte:window onresize={resize} />
 <div
+  class="pet-sprite"
+  data-motion={current?.clip ?? actor.state}
   style:width={size + "px"}
   style:transform={"translate(" +
     x +
@@ -187,7 +210,7 @@
     {notice || current?.message}
     {#if !notice && !reply}
       {#if native}<small>Respond in the Goose tray menu</small>
-      {:else}
+      {:else if !showcase}
         <footer>
           <button onclick={() => action("done")}>Done</button><button
             onclick={() => action("snooze")}>Snooze 5 min</button
@@ -198,12 +221,79 @@
   </aside>
 {/if}
 
+{#if showcase}
+  <nav aria-label="Pet tray">
+    {#if current?.message && !reply}
+      <button onclick={() => action("done")}>Done</button>
+      <button onclick={() => action("snooze")}>Snooze 5 min</button>
+      <button onclick={() => action("dismiss")}>Dismiss</button>
+    {:else if kind}
+      <strong role="status"
+        >{reply
+          ? "Returning to work…"
+          : kind === "water"
+            ? "Water break…"
+            : "Posture break…"}</strong
+      >
+    {:else}
+      <button onclick={() => action("water")}>Water break</button>
+      <button onclick={() => action("posture")}>Posture break</button>
+    {/if}
+    <button aria-label="Close pet preview" onclick={onhide}>Hide</button>
+  </nav>
+{/if}
+
 <style>
+  nav {
+    position: fixed;
+    z-index: 11;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: white;
+    box-shadow: 0 3px 16px #19244a2b;
+    border: 1px solid #dbe2ec;
+    border-radius: 15px;
+    padding: 5px;
+    white-space: nowrap;
+    font:
+      700 13px "Nunito Variable",
+      system-ui;
+  }
+  nav button {
+    font:
+      800 14px "Nunito Variable",
+      system-ui;
+    padding: 7px 12px;
+    border-radius: 10px;
+  }
+  nav button:last-child {
+    background: #f2f4f8;
+    color: #44516c;
+  }
+  nav button:hover {
+    color: white;
+    background: #305fe5;
+  }
+  nav strong {
+    padding: 0 12px;
+  }
+  @media (max-width: 390px) {
+    nav button {
+      padding: 7px 6px;
+      font-size: 12px;
+    }
+  }
+
   div,
   aside {
     position: fixed;
     top: 0;
     left: 0;
+    z-index: 10;
     pointer-events: none;
   }
   aside {

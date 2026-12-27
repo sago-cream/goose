@@ -117,3 +117,35 @@ test("Classic uses its own grid for all poses and reminder playback", async ({
     /classic_spritesheet\.png/,
   );
 });
+
+test("the desktop pet walks over Studio and takes replies through its tray", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Show desktop pet" }).click();
+  const pet = page.locator(".pet-sprite");
+  await expect(pet).toHaveCSS("pointer-events", "none");
+  const tray = page.getByRole("navigation", { name: "Pet tray" });
+  const initial = await pet.boundingBox();
+  await tray.getByText("Water break").click();
+  await page.clock.runFor(4500);
+  await expect(page.getByText("Take a sip of water")).toBeVisible();
+  expect((await pet.boundingBox())!.x).toBeGreaterThan(initial!.x);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expect
+    .poll(async () => {
+      const box = (await pet.boundingBox())!;
+      return box.x + box.width;
+    })
+    .toBeLessThanOrEqual(320);
+  await tray.getByText("Done").click();
+  await page.clock.runFor(550);
+  await expect(pet).toHaveAttribute("data-motion", "cheer");
+  await page.keyboard.press("Escape");
+  await expect(pet).toHaveCount(0);
+  await expect(tray).toHaveCount(0);
+  expect(
+    await page.evaluate(() => localStorage.getItem("goose.reminders.v1")),
+  ).toBeNull();
+});

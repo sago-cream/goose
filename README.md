@@ -5,6 +5,17 @@ Pause, step
 through frames, change speed, mirror the preview, or download the selected
 PNG sheet. The demo starts paused when reduced motion is enabled.
 
+## Show the desktop pet
+
+Choose **Show desktop pet** in the web studio to let Classic wander over this tab.
+The small tray along the bottom lets you trigger and answer reminders.
+Press Escape or choose Hide to close the preview. Its timer state lasts only
+until the preview closes.
+
+Launch the desktop app with `bun run tauri dev` to run the goose above other
+windows. The native app opens directly into the transparent overlay. Use its
+menu bar or system tray icon for reminders, settings and Quit Goose.
+
 ## Try a reminder
 
 Choose **Water break** or **Posture break**. The goose
