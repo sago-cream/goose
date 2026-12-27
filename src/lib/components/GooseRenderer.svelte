@@ -31,7 +31,7 @@
   const native = isTauri(),
     size = 128 * settings.spriteScale;
   const key = "goose.reminders.v1";
-  const plan = schedule(Date.now());
+  const plan = $state(schedule(Date.now()));
   function restore() {
     if (showcase) return;
     try {
@@ -290,17 +290,19 @@
     brain.answered(reply?.action === "done", !reply);
     kind = undefined;
   }
+  $effect(() => {
+    if (native)
+      void invoke("tray_state", {
+        pending: !!kind && !reply,
+        muted,
+        paused: plan.paused,
+        quiet: plan.quiet,
+      });
+  });
   function action(id: string) {
     const now = Date.now();
     if (id === "mute") {
       toggleMute();
-      return;
-    }
-    if (id === "call") {
-      if (!kind && !drag) {
-        brain.preview("honk", actor, bounds);
-        wake();
-      }
       return;
     }
     if (id === "pause" || id === "quiet") {

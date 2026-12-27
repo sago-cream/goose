@@ -10,6 +10,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             overlay::configure_overlay_window(app)?;
             #[cfg(desktop)]
             tray::install(app)?;
@@ -17,6 +19,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             bootstrap::get_bootstrap_state,
+            #[cfg(desktop)]
+            tray::tray_state,
             #[cfg(desktop)]
             pet_input::pet_target
         ])
