@@ -22,6 +22,8 @@ pub fn configure_overlay_window(app: &tauri::App) -> tauri::Result<()> {
 
         window.set_focusable(false)?;
         window.set_ignore_cursor_events(true)?;
+        #[cfg(desktop)]
+        crate::pet_input::install(&window)?;
     }
 
     Ok(())

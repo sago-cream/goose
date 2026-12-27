@@ -27,6 +27,13 @@ for the approach, attention, demonstration, wait, call and departure.
 The studio uses the same sequence with shorter waits. The overlay stores
 deadlines in local storage and receives menu events from `tray.rs`.
 
+The body and neck capture the pointer during a drag. The webview reports
+their bounds in physical pixels to `pet_input.rs`, which checks the cursor
+relative to the overlay origin. The window ignores clicks outside those
+bounds unless a drag is active. If updates stop for one second the window
+returns to click-through mode. On drop the new walking height stays in
+memory and the current reminder resumes.
+
 ## Shared playback
 
 `clock.ts` owns the animation frame callback and returns a cancellation

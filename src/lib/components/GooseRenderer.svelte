@@ -1,13 +1,16 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { isTauri } from "@tauri-apps/api/core";
+  import { invoke, isTauri } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import {
     createInitialGooseMotion,
     reconcileGooseMotionBounds,
     tickGooseMotion,
   } from "$lib/goose/motion";
-  import { GOOSE_RENDERING as settings } from "$lib/goose/animationManifest";
+  import {
+    frameStarts,
+    GOOSE_RENDERING as settings,
+  } from "$lib/goose/animationManifest";
   import { startClock } from "$lib/goose/clock";
   import {
     turnDuration,
@@ -59,9 +62,16 @@
     return {
       width,
       height,
-      floorY: height - (showcase ? 58 : settings.floorOffset),
+      floorY: Math.max(
+        size,
+        Math.min(
+          height - (showcase ? 58 : 0),
+          floor ?? height - (showcase ? 58 : settings.floorOffset),
+        ),
+      ),
     };
   }
+  let floor: number | undefined;
   const initial = measure();
   let bounds = $state.raw(initial);
   let actor = $state.raw(createInitialGooseMotion(initial));
@@ -82,6 +92,79 @@
       ),
     ),
   );
+  const flipped = $derived((actor.direction === -1) !== !!current?.reverse);
+  const lifted = frameStarts("posture")[8];
+  let handle: HTMLDivElement;
+  let drag = $state<{
+    id: number;
+    dx: number;
+    dy: number;
+    since: number;
+    moved: boolean;
+  }>();
+  let syncing = false;
+  async function syncTarget() {
+    if (!native || syncing || !handle) return;
+    syncing = true;
+    try {
+      const rects = Array.from(handle.children, (node) => {
+        const { left, top, right, bottom } = node.getBoundingClientRect();
+        return [left, top, right, bottom].map(
+          (value) => value * devicePixelRatio,
+        );
+      });
+      await invoke("pet_target", { rects, dragging: !!drag });
+    } finally {
+      syncing = false;
+    }
+  }
+  function grab(event: PointerEvent) {
+    if (!event.isPrimary || event.button !== 0 || drag) return;
+    event.preventDefault();
+    handle.setPointerCapture(event.pointerId);
+    drag = {
+      id: event.pointerId,
+      dx: event.clientX - x,
+      dy: event.clientY - actor.y,
+      since: Date.now(),
+      moved: false,
+    };
+    void syncTarget();
+  }
+  function move(event: PointerEvent) {
+    if (!drag || event.pointerId !== drag.id) return;
+    if (!event.buttons) {
+      release();
+      return;
+    }
+    const left = event.clientX - drag.dx,
+      top = event.clientY - drag.dy;
+    if (!drag.moved && Math.hypot(left - x, top - actor.y) < 3) return;
+    drag.moved = true;
+    floor = Math.max(size, Math.min(bounds.height - (showcase ? 58 : 0), top));
+    bounds = measure();
+    // Subtract the reminder's approach distance so resuming never adds it twice.
+    const offset = (current?.travel ?? 0) * size * actor.direction;
+    const target = Math.max(size / 2, Math.min(bounds.width - size / 2, left));
+    actor = { ...actor, x: target - offset, y: bounds.floorY };
+  }
+  function release(event?: PointerEvent) {
+    if (!drag || (event && event.pointerId !== drag.id)) return;
+    const { id, since, moved } = drag;
+    drag = undefined;
+    if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id);
+    if (kind) started += Date.now() - since;
+    else if (moved)
+      actor = {
+        ...actor,
+        state: "idle",
+        targetX: actor.x,
+        speed: 0,
+        stateTimerMs: 0,
+        stateDurationMs: 2400,
+      };
+    void syncTarget();
+  }
   function resize() {
     bounds = measure();
     actor = reconcileGooseMotionBounds(actor, bounds);
@@ -155,6 +238,7 @@
   function check() {
     const now = Date.now();
     if (now >= until) notice = "";
+    if (drag) return;
     if (kind) {
       if (now - started > 60000 || (!manual && resting(plan, now))) finish();
       return;
@@ -170,7 +254,9 @@
       ? listen<string>("goose-action", (event) => action(event.payload))
       : undefined;
     const timer = setInterval(check, 1000);
+    const hitTimer = native ? setInterval(syncTarget, 50) : undefined;
     const stop = startClock((ms) => {
+      if (drag) return;
       if (!kind) actor = tickGooseMotion(actor, ms, bounds);
       else {
         time += ms;
@@ -180,12 +266,13 @@
     return () => {
       stop();
       clearInterval(timer);
+      clearInterval(hitTimer);
       void events?.then((remove) => remove());
     };
   });
 </script>
 
-<svelte:window onresize={resize} />
+<svelte:window onresize={resize} onblur={() => release()} />
 <div
   class="pet-sprite"
   data-motion={current?.clip ?? actor.state}
@@ -197,15 +284,33 @@
     "px) translate(-50%,-100%)"}
 >
   <Sprite
-    clip={current?.clip ?? actor.state}
-    elapsed={current?.elapsed ?? actor.stateTimerMs}
-    flip={(actor.direction === -1) !== !!current?.reverse}
+    clip={drag?.moved && !kind ? "posture" : (current?.clip ?? actor.state)}
+    elapsed={drag?.moved && !kind
+      ? lifted
+      : (current?.elapsed ?? actor.stateTimerMs)}
+    flip={flipped}
   />
+  <div
+    class="handle"
+    role="group"
+    aria-label="Drag goose"
+    bind:this={handle}
+    class:flipped
+    class:held={!!drag}
+    onpointerdown={grab}
+    onpointermove={move}
+    onpointerup={release}
+    onpointercancel={release}
+    onlostpointercapture={release}
+  >
+    <span class="body"></span><span class="neck"></span>
+  </div>
 </div>
 {#if notice || current?.message}
   <aside
     style:left={Math.max(110, Math.min(bounds.width - 110, x)) + "px"}
-    style:top={actor.y - size + "px"}
+    style:top={actor.y < size + 90 ? actor.y + "px" : actor.y - size + "px"}
+    class:below={actor.y < size + 90}
   >
     {notice || current?.message}
     {#if !notice && !reply}
@@ -288,7 +393,34 @@
     }
   }
 
-  div,
+  .handle {
+    position: absolute;
+    inset: 0;
+    touch-action: none;
+    user-select: none;
+  }
+  .handle.flipped {
+    transform: scaleX(-1);
+  }
+  .handle span {
+    position: absolute;
+    pointer-events: auto;
+    cursor: grab;
+    touch-action: none;
+  }
+  .handle.held span {
+    cursor: grabbing;
+  }
+  .body {
+    inset: 45% 29% 11% 18%;
+  }
+  .neck {
+    inset: 8% 24% 55% 44%;
+  }
+  aside.below {
+    transform: translateX(-50%);
+  }
+  .pet-sprite,
   aside {
     position: fixed;
     top: 0;

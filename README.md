@@ -8,6 +8,8 @@ PNG sheet. The demo starts paused when reduced motion is enabled.
 ## Show the desktop pet
 
 Choose **Show desktop pet** in the web studio to let Classic wander over this tab.
+Drag Classic by its body or neck. It pauses while held and walks at the height
+where you drop it for the rest of the session. Pending reminders resume on release.
 The small tray along the bottom lets you trigger and answer reminders.
 Press Escape or choose Hide to close the preview. Its timer state lasts only
 until the preview closes.
@@ -27,7 +29,7 @@ The desktop goose wanders quietly between reminders. It prompts for water
 every 40 minutes and posture every 30 minutes. Unanswered prompts get one
 silent honk, then the goose leaves. Use the tray menu to respond, request a
 break, pause reminders, toggle local quiet hours (22:00–08:00 by default)
-or quit. The overlay stays click-through. Deadlines and preferences persist
+or quit. Clicks outside the goose pass through to your apps. Deadlines and preferences persist
 locally. Overdue reminders are combined on wake.
 
 ## Stack

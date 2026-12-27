@@ -8,14 +8,14 @@ Build a cross-platform desktop pet for macOS and Windows that lives in a transpa
 
 - Keep the app usable even when native permissions are denied.
 - Treat cursor and window interaction as opt-in features with hard kill switches.
-- Keep the overlay click-through unless the user explicitly opens controls.
+- Keep the overlay click-through outside the pet and an active drag.
 - Keep generated asset tooling portable; no absolute local source paths.
 - Keep motion and renderer state in TypeScript until native constraints require Rust.
 
 ## Completed
 
 - Transparent always-on-top Tauri overlay window.
-- Focusless and click-through window setup.
+- Drag the goose without taking keyboard focus from other windows.
 - Shared sprite renderer and browser studio.
 - Typed goose motion states.
 - Sprite atlas validation.
@@ -38,7 +38,7 @@ Build a cross-platform desktop pet for macOS and Windows that lives in a transpa
 - Add Enigo.
 - Implement small cursor nudges only.
 - Protect with cooldowns, feature flags, and work mode.
-- Avoid true drag-and-hold interactions in the first release.
+- Never let the goose seize the user’s pointer.
 
 ### Packaging and QA
 

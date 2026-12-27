@@ -172,8 +172,8 @@
 
       {#if pet}
         <div class="explain">
-          The goose roams this tab. In the desktop app it walks over your other
-          windows. Use the tray to try a break or respond.
+          Drag the goose to move it around this tab. In the desktop app it walks
+          over your other windows. Use the tray to try a break or respond.
         </div>
       {:else}
         <div class="breaks">

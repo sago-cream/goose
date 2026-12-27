@@ -1,6 +1,8 @@
 mod bootstrap;
 mod overlay;
 #[cfg(desktop)]
+mod pet_input;
+#[cfg(desktop)]
 mod tray;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -13,7 +15,11 @@ pub fn run() {
             tray::install(app)?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![bootstrap::get_bootstrap_state])
+        .invoke_handler(tauri::generate_handler![
+            bootstrap::get_bootstrap_state,
+            #[cfg(desktop)]
+            pet_input::pet_target
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

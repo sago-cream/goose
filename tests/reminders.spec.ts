@@ -149,3 +149,37 @@ test("the desktop pet walks over Studio and takes replies through its tray", asy
     await page.evaluate(() => localStorage.getItem("goose.reminders.v1")),
   ).toBeNull();
 });
+
+test("dragging sets a new walking height and keeps a pending break", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Show desktop pet" }).click();
+  const pet = page.locator(".pet-sprite");
+  const dragTo = async (x: number, y: number) => {
+    const box = (await pet.boundingBox())!;
+    const startX = Math.round(box.x + box.width / 2);
+    const startY = Math.round(box.y + box.height / 2);
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 4 });
+    await page.mouse.up();
+    const dropped = (await pet.boundingBox())!;
+    expect(dropped.x - box.x).toBeCloseTo(x - startX, 0);
+    expect(dropped.y - box.y).toBeCloseTo(y - startY, 0);
+    return dropped.y;
+  };
+  const floor = await dragTo(400, 260);
+  await page.clock.runFor(3000);
+  await expect(pet).toHaveCSS("position", "fixed");
+  expect((await pet.boundingBox())!.y).toBeCloseTo(floor, 0);
+  const tray = page.getByRole("navigation", { name: "Pet tray" });
+  await tray.getByText("Water break").click();
+  await page.clock.runFor(5300);
+  const secondFloor = await dragTo(520, 120);
+  await expect(page.getByText("Take a sip of water")).toBeVisible();
+  await tray.getByText("Done").click();
+  await page.clock.runFor(5000);
+  expect((await pet.boundingBox())!.y).toBeCloseTo(secondFloor, 0);
+});

@@ -11,7 +11,7 @@ const turnFrames = frameStarts("turn");
 // Two strides per loop, with two atlas pixels per sprite pixel.
 const walkSpeed =
   (2 * strideLength * 2 * GOOSE_RENDERING.spriteScale * 1000) / cycle("walk");
-const SIDE_PADDING = 56;
+const SIDE_PADDING = 64 * GOOSE_RENDERING.spriteScale;
 const ARRIVAL_DISTANCE = 2;
 
 function clamp(value: number, min: number, max: number): number {
