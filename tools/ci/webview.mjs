@@ -75,18 +75,6 @@ async function checkWindows(exe) {
     const pet = page.locator(".pet-sprite");
     await expect(pet).toBeVisible({ timeout: 15000 });
     await expect(page.locator("nav")).toHaveCount(0);
-    const body = pet.locator(".body");
-    const start = await body.boundingBox();
-    const x = start.x + start.width / 2,
-      y = start.y + start.height / 2;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x + 20, y - 120, { steps: 6 });
-    await expect(pet.locator(".handle")).toHaveClass(/held/);
-    await page.mouse.up();
-    await sleep(1200);
-    expect((await body.boundingBox()).y).toBeLessThan(start.y - 90);
-    console.log("WebView2 drag and landing passed");
     for (const [kind, message] of [
       ["water", "Take a sip of water"],
       ["posture", "Sit tall and relax your shoulders"],
@@ -110,6 +98,71 @@ async function checkWindows(exe) {
       });
       console.log("WebView2 reminder passed", kind);
     }
+
+    await page.evaluate(() => localStorage.removeItem("goose.reminders.v1"));
+    await page.reload();
+    const body = pet.locator(".body");
+    await expect(body).toBeVisible();
+    await sleep(750);
+    const start = await body.boundingBox();
+    const {
+      screenX,
+      screenY,
+      devicePixelRatio: scale,
+      innerHeight,
+      innerWidth,
+    } = await page.evaluate(() => {
+      window.dragEvents = [];
+      for (const name of [
+        "pointerdown",
+        "pointerup",
+        "pointercancel",
+        "gotpointercapture",
+        "lostpointercapture",
+      ]) {
+        window.addEventListener(
+          name,
+          (e) => window.dragEvents.push([name, e.clientX, e.clientY]),
+          true,
+        );
+      }
+      return { screenX, screenY, devicePixelRatio, innerHeight, innerWidth };
+    });
+    console.log("Drag target", start, {
+      screenX,
+      screenY,
+      scale,
+      innerHeight,
+      innerWidth,
+    });
+    const x = Math.round((screenX + start.x + start.width / 2) * scale);
+    const y = Math.round((screenY + start.y + start.height / 2) * scale);
+    try {
+      execFileSync(
+        "pwsh",
+        [
+          "-NoProfile",
+          "-File",
+          "tools/ci/drag.ps1",
+          String(x),
+          String(y),
+          String(Math.round(120 * scale)),
+          String(child.pid),
+        ],
+        { stdio: "inherit", timeout: 20000 },
+      );
+    } finally {
+      console.log(
+        "Pointer events",
+        await page.evaluate(() => window.dragEvents),
+      );
+    }
+    await sleep(1000);
+    await expect(pet.locator(".handle")).not.toHaveClass(/held/);
+    const landed = await body.boundingBox();
+    console.log("Landed", landed);
+    expect(Math.abs(landed.y - start.y + 120)).toBeLessThan(6);
+    console.log("Windows native drag and landing passed");
   } finally {
     await browser?.close();
     child.kill();
