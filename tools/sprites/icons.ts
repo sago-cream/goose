@@ -27,7 +27,7 @@ try {
     ["tray", "tray-windows"],
     ["tray-template", "tray-template"],
   ]) {
-    const dir = render(source, "-p", "32");
+    const dir = render(source, "-p", source === "tray-template" ? "36" : "32");
     copyFileSync(join(dir, readdirSync(dir)[0]), join(root, target + ".png"));
   }
   copyFileSync(
