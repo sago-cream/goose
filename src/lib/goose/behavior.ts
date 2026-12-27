@@ -115,7 +115,7 @@ export class Behavior {
     this.reset();
     this.pointer = pos;
     this.direct = true;
-    a.direction = pos.x < b.width / 2 ? -1 : 1;
+    a.direction = pos.x < b.width / 2 ? 1 : -1;
     this.start(
       "flutter",
       a,
@@ -241,8 +241,15 @@ export class Behavior {
   private travel(clip: PixelClip, a: Actor, b: Bounds) {
     const up = a.y > 185;
     const sign = a.direction;
+    const carryDuration = 3 * lengths.carry;
     const distance =
-      clip === "hop" ? 52 : clip === "run" ? 96 : clip === "carry" ? 18 : 125;
+      clip === "hop"
+        ? 52
+        : clip === "run"
+          ? 96
+          : clip === "carry"
+            ? gaitSpeed(clip) * carryDuration
+            : 125;
     const dir =
       a.x + distance * sign > b.width - 39 || a.x + distance * sign < 39
         ? -sign
@@ -259,7 +266,7 @@ export class Behavior {
             : a.y;
     const duration =
       clip === "carry"
-        ? 480
+        ? carryDuration
         : clip === "run"
           ? Math.abs(toX - a.x) / gaitSpeed(clip)
           : lengths[clip];
@@ -368,7 +375,7 @@ export class Behavior {
           this.misses = 0;
           this.confidence = clamp(this.confidence + 0.15);
           this.carryOrigin = mouse;
-          // A single short waddle, then stand with the bill half open.
+          // Three complete waddles, then stand with the bill half open.
           this.travel("carry", a, b);
         } else {
           this.direct = false;

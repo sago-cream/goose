@@ -36,7 +36,7 @@ or system tray. Move into open space within 1.25 seconds and hold still.
 This lets the goose nudge the cursor for one catch. **Cursor nudges**
 controls future spontaneous catches and is off at launch. If you
 enable it in the tray, a successful catch can move the pointer slightly for
-up to 650 ms. Move the mouse, click or hold Escape to stop the nudge.
+three waddles (about 2.5 seconds). Move the mouse, click or hold Escape to stop the nudge.
 The goose never locks the cursor. To try a catch, leave the pointer still
 about 90 points in front of its bill while it watches and approaches.
 The web demo cannot move the system cursor. On macOS, the native app

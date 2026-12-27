@@ -73,7 +73,7 @@ impl Target {
             && !self.dragging
             && self.carry != 0
             && self.updated.elapsed() <= Duration::from_millis(160)
-            && elapsed <= Duration::from_millis(650)
+            && elapsed <= Duration::from_millis(2700)
             && dx.abs() <= 68.
             && dy.abs() <= 60.
     }
@@ -128,6 +128,7 @@ pub fn install(window: &WebviewWindow) -> tauri::Result<()> {
         let mut carrying = false;
         let mut stopped = false;
         let mut carry_start = Instant::now();
+        let mut catch_offset = 0.;
         loop {
             std::thread::sleep(poll_delay(near, active));
             let target = *state.0.lock().unwrap();
@@ -183,6 +184,7 @@ pub fn install(window: &WebviewWindow) -> tauri::Result<()> {
             if target.carry != 0 && enabled && !stopped {
                 if !carrying {
                     carry_start = Instant::now();
+                    catch_offset = x - cx;
                 }
                 // Never constrain or restore the pointer. Bail out on the first
                 // external movement or input, stale geometry or a missed catch.
@@ -195,7 +197,11 @@ pub fn install(window: &WebviewWindow) -> tauri::Result<()> {
                 {
                     stopped = true;
                     let _ = window.emit("pet-release", ());
-                } else {
+                } else if !carrying
+                    || (cx + catch_offset - x) * f64::from(target.carry.signum()) >= pixel * 0.5
+                {
+                    // Follow the rendered gait. Never move ahead on repeated
+                    // samples of the same frame, or jump after a slow frame.
                     match nudge(&window, x, y, target.carry, pixel) {
                         Ok(next) => {
                             carrying = true;
@@ -244,7 +250,8 @@ mod tests {
         assert!(pet.can_nudge(zero, false, 30., 0.));
         assert!(!pet.can_nudge(zero, true, 30., 0.));
         assert!(!pet.can_nudge(zero, false, 100., 0.));
-        assert!(!pet.can_nudge(Duration::from_millis(651), false, 30., 0.));
+        assert!(pet.can_nudge(Duration::from_millis(2496), false, 30., 0.));
+        assert!(!pet.can_nudge(Duration::from_millis(2701), false, 30., 0.));
         pet.updated -= Duration::from_millis(200);
         assert!(!pet.can_nudge(zero, false, 30., 0.));
     }
