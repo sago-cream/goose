@@ -6,7 +6,9 @@ view to return to the original angle. The Pixel 3D download contains 160 transpa
 frames rendered at the default angle. The desktop companion uses this sheet.
 The studio renders the same poses at any angle without WebGL.
 
-The other nine designs use sprites. Classic and its three close
+Classic has its own 160-frame sheet drawn directly on a 64 × 64 pixel grid.
+Choose Classic or Pixel 3D from the desktop tray to remember your preferred goose.
+Classic and its three close
 variants, Tuft, Biscuit, and Pebble, share a tall, white pixel-art silhouette.
 Play any of seven clips to compare Classic’s waddle, Pip’s hop, Ink’s high step, Fold’s rocking paper
 wings, Brick’s stomp, and Wisp’s glide side by side. Pause, step
@@ -15,7 +17,7 @@ PNG sheet. The demo starts paused when reduced motion is enabled.
 
 ## Try a reminder
 
-Select Pixel 3D and choose **Water break** or **Posture break**. The goose
+Select Classic or Pixel 3D and choose **Water break** or **Posture break**. The goose
 walks over, looks up and offers a glass or demonstrates a stretch. Try
 **Done** for a happy hop, **Snooze 5 min** or **Dismiss** for a quiet exit.
 Studio shortens the wait and leaves desktop timers alone.

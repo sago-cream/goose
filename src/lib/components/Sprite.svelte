@@ -1,7 +1,12 @@
 <script lang="ts">
   import { rows, columns } from "$lib/goose/pixelMotion";
   import atlas from "../../../static/assets/goose_spritesheet.json";
-  import { previewName, pixelArt, type Skin } from "$lib/goose/flock";
+  import {
+    previewName,
+    isCompanion,
+    pixelArt,
+    type Skin,
+  } from "$lib/goose/flock";
   import {
     animationFrames,
     frameAt,
@@ -22,7 +27,7 @@
   const starts = $derived(frameStarts(skin, clip));
   const frame = $derived.by(() => {
     const i = frameAt(starts, elapsed);
-    if (skin === "sculpt")
+    if (isCompanion(skin))
       return {
         x: i / (columns - 1),
         y: rows.indexOf(clip) / (rows.length - 1),

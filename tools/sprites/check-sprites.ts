@@ -1,7 +1,8 @@
 import { renderPixels, resolution } from "../../src/lib/goose/model";
 import { columns, rows, timing } from "../../src/lib/goose/pixelMotion";
 import assert from "node:assert/strict";
-import { flock, sheetName } from "../../src/lib/goose/flock";
+import { renderClassic } from "./classic-motion";
+import { flock, sheetName, isCompanion } from "../../src/lib/goose/flock";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PNG } from "pngjs";
@@ -43,7 +44,7 @@ for (const { id } of flock) {
   );
   const spriteSheet = PNG.sync.read(readFileSync(spriteSheetPath));
 
-  if (id === "sculpt") {
+  if (isCompanion(id)) {
     assert.equal(spriteSheet.width, columns * 128);
     assert.equal(spriteSheet.height, rows.length * 128);
     for (const [row, clip] of rows.entries()) {
@@ -51,7 +52,14 @@ for (const { id } of flock) {
       assert.equal(timing[clip].length, columns);
       for (let i = 0; i < columns; i++) {
         assert.equal(frameAt(starts, starts[i]), i);
-        const pixels = renderPixels(clip, i);
+        const pixels =
+          id === "goose" ? renderClassic(clip, i) : renderPixels(clip, i);
+        if (id === "goose" && clip !== "walk" && (i === 0 || i === columns - 1))
+          assert.deepEqual(
+            pixels,
+            renderClassic("idle", 0),
+            clip + " must connect to rest",
+          );
         for (let j = 0; j < pixels.length; j++) {
           const x = i * 128 + 2 * (j % resolution),
             y = row * 128 + 2 * Math.floor(j / resolution);
@@ -67,10 +75,11 @@ for (const { id } of flock) {
                 (y * spriteSheet.width + x + offset) * 4,
               ),
               expected,
-              "Stale pixel sheet: run bun run sprites:3d",
+              "Stale sprite sheet for " + id,
             );
           }
         }
+        if (id === "goose") continue;
         for (let deg = 0; deg < 360; deg += 15) {
           const view = renderPixels(clip, i, (deg * Math.PI) / 180);
           assert(
@@ -87,9 +96,7 @@ for (const { id } of flock) {
         }
       }
     }
-    console.log(
-      "Pixel 3D OK: " + rows.length * columns + " frames checked at 24 angles",
-    );
+    console.log(id + " OK: " + rows.length * columns + " frames");
     continue;
   }
   const requiredGroups = {

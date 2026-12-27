@@ -11,7 +11,11 @@ export const flock = [
   { id: "wisp", name: "Wisp", color: "#e5ddff" },
 ] as const;
 export type Skin = (typeof flock)[number]["id"];
-export const sheetName = (id: Skin) => id + "_spritesheet.png";
+export type Companion = "goose" | "sculpt";
+export const isCompanion = (id: Skin): id is Companion =>
+  id === "goose" || id === "sculpt";
+export const sheetName = (id: Skin) =>
+  (id === "goose" ? "classic" : id) + "_spritesheet.png";
 export type Classic = "goose" | "tuft" | "biscuit" | "pebble";
 export const isClassic = (id: Skin): id is Classic =>
   id === "goose" || id === "tuft" || id === "biscuit" || id === "pebble";

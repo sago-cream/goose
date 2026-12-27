@@ -1,13 +1,17 @@
 # Asset Pipeline
 
 Each entry in `src/lib/goose/flock.ts` selects a transparent PNG in
-`static/assets/`. Nine sets use the 128 by 128 pixel cells defined in
-`goose_spritesheet.json`. Its default image is Classic. To use another set
+`static/assets/`. Eight sets use the 128 by 128 pixel cells defined in
+`goose_spritesheet.json`. Its default image is the preserved original 34-frame goose. To use another set
 in an external atlas loader, set `meta.image` to the downloaded filename.
 
-## Pixel 3D
+## Classic and Pixel 3D
 
-The Pixel 3D sheet has 16 columns and ten rows in idle, walk, turn,
+Classic uses `classic_spritesheet.png`. Run `bun run sprites:rebuild` to
+regenerate the stepped contours from `tools/sprites/classic-motion.ts`.
+The original `goose_spritesheet.png` remains available for existing atlas users.
+
+Each companion sheet has 16 columns and ten rows in idle, walk, turn,
 inspect, honk, hydrate, alert, posture, wait and cheer order. Each cell is 128 × 128 pixels,
 with every 64 × 64 model pixel expanded to a 2 × 2 block. Use
 `src/lib/goose/pixelMotion.ts` for the frame durations in milliseconds.

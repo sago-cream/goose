@@ -1,5 +1,5 @@
 import { timing } from "./pixelMotion";
-import { isClassic, type Classic, type Skin } from "./flock";
+import { isCompanion, isClassic, type Classic, type Skin } from "./flock";
 import type { GooseAnimationKey, PixelClip } from "./types";
 
 export const GOOSE_RENDERING = {
@@ -133,12 +133,11 @@ const cadence: Record<Classic, number> = {
 export function frameStarts(skin: Skin, clip: PixelClip) {
   const legacy = clip in animationFrames ? (clip as GooseAnimationKey) : "idle";
   const starts = [0];
-  const durations =
-    skin === "sculpt"
-      ? timing[clip]
-      : isClassic(skin)
-        ? classicTiming[legacy].map((ms) => Math.round(ms * cadence[skin]))
-        : exposures[skin][legacy];
+  const durations = isCompanion(skin)
+    ? timing[clip]
+    : isClassic(skin)
+      ? classicTiming[legacy].map((ms) => Math.round(ms * cadence[skin]))
+      : exposures[skin][legacy];
   for (const duration of durations)
     starts.push(starts[starts.length - 1] + duration);
   return starts;

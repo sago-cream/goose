@@ -6,6 +6,8 @@ import {
   previewName,
   pixelArt,
 } from "../../src/lib/goose/flock";
+import { renderClassic } from "./classic-motion";
+import { writeGrid } from "./write-grid";
 import { drawClassic } from "./classic";
 import { drawBird } from "./birds";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -46,11 +48,15 @@ const sheet = new PNG({
 const assets = join(import.meta.dir, "../../static/assets");
 for (const { id } of flock) {
   if (id === "sculpt") continue;
+  if (id === "goose") writeGrid(id, renderClassic);
   if (isClassic(id)) {
     sheet.data.fill(0);
     for (const [name, { frame }] of Object.entries(atlas.frames))
       drawClassic(id, name, sheet, frame.x, frame.y);
-    writeFileSync(join(assets, sheetName(id)), PNG.sync.write(sheet));
+    writeFileSync(
+      join(assets, id === "goose" ? atlas.meta.image : sheetName(id)),
+      PNG.sync.write(sheet),
+    );
     continue;
   }
   const cells = Object.entries(atlas.frames).map(([name, { frame }]) =>

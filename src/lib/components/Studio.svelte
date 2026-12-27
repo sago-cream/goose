@@ -13,7 +13,7 @@
     StepForward,
     StepBack,
   } from "lucide-svelte";
-  import { flock, isClassic, sheetName } from "$lib/goose/flock";
+  import { flock, isCompanion, isClassic, sheetName } from "$lib/goose/flock";
   import {
     animationFrames,
     frameAt,
@@ -85,13 +85,14 @@
           <div class="tag">{demo} break <span>/</span> {current.clip}</div>
           <div
             class="moving"
+            class:flat={skin.id === "goose"}
             style:transform={"translateX(" +
               (current.travel - 0.51) * 100 +
               "%)"}
           >
             <div class="shade"></div>
             <Sprite
-              skin="sculpt"
+              skin={skin.id}
               clip={current.clip}
               elapsed={current.elapsed}
               flip={current.reverse}
@@ -99,12 +100,16 @@
           </div>
         {:else}
           <div class="tag">{skin.name} <span>/</span> {clip}</div>
-          <div class="shadow" class:ground={skin.id === "sculpt"}></div>
+          <div
+            class="shadow"
+            class:flat={skin.id === "goose"}
+            class:ground={isCompanion(skin.id)}
+          ></div>
           {#if skin.id === "sculpt"}<ModelView {elapsed} {clip} {flip} />{/if}
           <div
             class="actor"
-            class:classic={isClassic(skin.id)}
-            class:sculpt={skin.id === "sculpt"}
+            class:classic={isClassic(skin.id) && skin.id !== "goose"}
+            class:sculpt={isCompanion(skin.id)}
           >
             <Sprite skin={skin.id} {clip} {elapsed} {flip} />
           </div>
@@ -167,7 +172,7 @@
           >
         </div>
       {/if}
-      {#if skin.id === "sculpt"}
+      {#if isCompanion(skin.id)}
         <div class="breaks">
           <strong>Try a reminder</strong>
           <button
@@ -192,7 +197,7 @@
           style:--tint={item.color}
           onclick={() => {
             preview();
-            if (item.id !== "sculpt" && !(clip in animationFrames))
+            if (!isCompanion(item.id) && !(clip in animationFrames))
               clip = "idle";
             skin = item;
             elapsed = 0;
@@ -200,7 +205,10 @@
         >
           {#if skin.id === item.id}<i><Check size={14} strokeWidth={3} /></i
             >{/if}
-          <div class="thumb" class:classic={isClassic(item.id)}>
+          <div
+            class="thumb"
+            class:classic={isClassic(item.id) && item.id !== "goose"}
+          >
             <Sprite skin={item.id} {clip} {elapsed} {flip} />
           </div>
           {item.name}
@@ -208,8 +216,8 @@
       {/each}
     </div>
     <h2>Animation</h2>
-    <div class="clips" class:pixelClips={skin.id === "sculpt"}>
-      {#each skin.id === "sculpt" ? rows : clips as key}<button
+    <div class="clips" class:pixelClips={isCompanion(skin.id)}>
+      {#each isCompanion(skin.id) ? rows : clips as key}<button
           aria-pressed={(current?.clip ?? clip) === key}
           onclick={() => {
             preview();
@@ -515,6 +523,12 @@
     bottom: 5%;
     left: 50%;
     translate: -50% 0;
+  }
+  .flat .shade {
+    bottom: 9%;
+  }
+  .shadow.ground.flat {
+    bottom: 12%;
   }
   .shade {
     position: absolute;
