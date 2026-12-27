@@ -1,10 +1,17 @@
+import { pivot, strideLength } from "./pixelMotion";
+import { frameStarts, GOOSE_RENDERING } from "./animationManifest";
 import type {
   GooseDirection,
   GooseMotionBounds,
   GooseMotionSnapshot,
 } from "./types";
 
-const SIDE_PADDING = 56;
+const cycle = (clip: GooseMotionSnapshot["state"]) => frameStarts(clip).at(-1)!;
+const turnFrames = frameStarts("turn");
+// Two strides per loop, with two atlas pixels per sprite pixel.
+const walkSpeed =
+  (2 * strideLength * 2 * GOOSE_RENDERING.spriteScale * 1000) / cycle("walk");
+const SIDE_PADDING = 64 * GOOSE_RENDERING.spriteScale;
 const ARRIVAL_DISTANCE = 2;
 
 function clamp(value: number, min: number, max: number): number {
@@ -49,7 +56,7 @@ function nextIdleState(
     speed: 0,
     state: "idle",
     stateTimerMs: 0,
-    stateDurationMs: randomBetween(1400, 3600),
+    stateDurationMs: cycle("idle") * (Math.random() < 0.5 ? 2 : 3),
   };
 }
 
@@ -63,35 +70,7 @@ function nextInspectState(
     speed: 0,
     state: "inspect",
     stateTimerMs: 0,
-    stateDurationMs: randomBetween(900, 2100),
-  };
-}
-
-function nextHonkState(
-  snapshot: GooseMotionSnapshot,
-  bounds: GooseMotionBounds,
-): GooseMotionSnapshot {
-  return {
-    ...settleAtFloor(snapshot, bounds),
-    targetX: snapshot.x,
-    speed: 0,
-    state: "honk",
-    stateTimerMs: 0,
-    stateDurationMs: randomBetween(700, 1200),
-  };
-}
-
-function nextHydrateState(
-  snapshot: GooseMotionSnapshot,
-  bounds: GooseMotionBounds,
-): GooseMotionSnapshot {
-  return {
-    ...settleAtFloor(snapshot, bounds),
-    targetX: snapshot.x,
-    speed: 0,
-    state: "hydrate",
-    stateTimerMs: 0,
-    stateDurationMs: randomBetween(1200, 1900),
+    stateDurationMs: cycle("inspect"),
   };
 }
 
@@ -105,10 +84,10 @@ function createWalkSnapshot(
     ...settleAtFloor(snapshot, bounds),
     targetX,
     direction,
-    speed: randomBetween(42, 68),
+    speed: walkSpeed,
     state: "walk",
     stateTimerMs: 0,
-    stateDurationMs: randomBetween(3200, 5400),
+    stateDurationMs: cycle("walk") * Math.floor(randomBetween(4, 7)),
   };
 }
 
@@ -123,11 +102,10 @@ function nextWalkState(
     return {
       ...settleAtFloor(snapshot, bounds),
       targetX,
-      direction,
-      speed: randomBetween(42, 68),
+      speed: walkSpeed,
       state: "turn",
       stateTimerMs: 0,
-      stateDurationMs: 420,
+      stateDurationMs: turnFrames[turnFrames.length - 1],
     };
   }
 
@@ -140,10 +118,11 @@ function resumeWalkAfterTurn(
 ): GooseMotionSnapshot {
   return {
     ...settleAtFloor(snapshot, bounds),
-    speed: snapshot.speed || randomBetween(42, 68),
+    direction: snapshot.targetX >= snapshot.x ? 1 : -1,
+    speed: snapshot.speed || walkSpeed,
     state: "walk",
     stateTimerMs: 0,
-    stateDurationMs: randomBetween(3200, 5400),
+    stateDurationMs: cycle("walk") * Math.floor(randomBetween(4, 7)),
   };
 }
 
@@ -153,15 +132,7 @@ function nextAmbientState(
 ): GooseMotionSnapshot {
   const roll = Math.random();
 
-  if (roll > 0.88) {
-    return nextHydrateState(snapshot, bounds);
-  }
-
   if (roll > 0.72) {
-    return nextHonkState(snapshot, bounds);
-  }
-
-  if (roll > 0.38) {
     return nextInspectState(snapshot, bounds);
   }
 
@@ -182,7 +153,6 @@ export function createInitialGooseMotion(
     state: "idle",
     stateTimerMs: 0,
     stateDurationMs: 1600,
-    gaitPhase: 0,
   };
 }
 
@@ -203,16 +173,6 @@ export function tickGooseMotion(
     ...snapshot,
     y: bounds.floorY,
     stateTimerMs: snapshot.stateTimerMs + deltaMs,
-    gaitPhase:
-      snapshot.gaitPhase +
-      deltaMs *
-        (snapshot.state === "walk"
-          ? 0.013
-          : snapshot.state === "inspect"
-            ? 0.0045
-            : snapshot.state === "turn"
-              ? 0.01
-              : 0.0028),
   };
 
   if (nextSnapshot.state === "turn") {
@@ -220,6 +180,10 @@ export function tickGooseMotion(
       return resumeWalkAfterTurn(nextSnapshot, bounds);
     }
 
+    // Switch sides during the symmetrical rear pose.
+    if (nextSnapshot.stateTimerMs >= turnFrames[pivot]) {
+      nextSnapshot.direction = nextSnapshot.targetX >= nextSnapshot.x ? 1 : -1;
+    }
     return settleAtFloor(nextSnapshot, bounds);
   }
 
@@ -251,11 +215,7 @@ export function tickGooseMotion(
     return settleAtFloor(nextSnapshot, bounds);
   }
 
-  if (
-    nextSnapshot.state === "inspect" ||
-    nextSnapshot.state === "honk" ||
-    nextSnapshot.state === "hydrate"
-  ) {
+  if (nextSnapshot.state === "inspect") {
     return Math.random() > 0.35
       ? nextWalkState(nextSnapshot, bounds)
       : nextIdleState(nextSnapshot, bounds);

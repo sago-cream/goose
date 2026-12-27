@@ -1,8 +1,5 @@
-# Runtime Assets
+# Runtime assets
 
-This directory contains assets loaded by the shipped app.
+Classic uses a 16-column PNG with one row per action. Rebuild with `bun run sprites:rebuild` and validate with `bun run sprites:check`.
 
-- `goose_spritesheet.png`: PixiJS sprite atlas image.
-- `goose_spritesheet.json`: PixiJS atlas metadata.
-
-Source prompts, raw exports, scratch crops, and generated intermediates should not be committed here. Keep runtime assets compact and validate them with `bun run sprites:check`.
+The original Classic PNG and JSON remain available for older atlas users.
