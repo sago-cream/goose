@@ -6,12 +6,14 @@ import {
   writeFileSync,
   copyFileSync,
   statSync,
+  existsSync,
+  realpathSync,
   readdirSync,
   mkdirSync,
 } from "node:fs";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import assert from "node:assert/strict";
 
@@ -77,6 +79,12 @@ const exe = join("Contents", "MacOS", "tauri-app");
 const dest = mac
   ? join(temp, app, exe)
   : join(process.env.LOCALAPPDATA, productName, "tauri-app.exe");
+function silentInstall(file) {
+  process.env.GOOSE_INSTALLER = file;
+  ps(
+    'exit (Start-Process -FilePath $env:GOOSE_INSTALLER -ArgumentList "/S" -PassThru -Wait).ExitCode',
+  );
+}
 let expected;
 if (mac) {
   const mount = join(temp, "dmg");
@@ -100,17 +108,24 @@ if (mac) {
     );
     run(
       "lipo",
+      join(temp, "candidate.app", exe),
       "-verify_arch",
       "arm64",
       "x86_64",
-      join(temp, "candidate.app", exe),
     );
     expected = hash(join(temp, "candidate.app", exe));
   } finally {
     run("hdiutil", "detach", mount);
   }
 } else {
-  expected = hash("src-tauri/target/release/tauri-app.exe");
+  // The Tauri bundler patches the packaged exe with its NSIS bundle type,
+  // then restores the original in target/release. Compare two real installs.
+  silentInstall(asset);
+  expected = hash(dest);
+  console.log("Verified clean install", expected);
+  silentInstall(join(dirname(dest), "uninstall.exe"));
+  for (let i = 0; i < 30 && existsSync(dest); i++) await sleep(500);
+  assert(!existsSync(dest), "Clean uninstall failed");
 }
 // The release outputs are already staged in out/. Only change the runner's
 // test build, never the distributable or the production updater settings.
@@ -158,11 +173,9 @@ if (mac) {
   const installer = readdirSync(dir).find(
     (n) => n.includes("0.0.1") && n.endsWith(".exe"),
   );
-  process.env.GOOSE_INSTALLER = resolve(dir, installer);
-  ps(
-    'exit (Start-Process -FilePath $env:GOOSE_INSTALLER -ArgumentList "/S" -PassThru -Wait).ExitCode',
-  );
+  silentInstall(resolve(dir, installer));
 }
+console.log("Baseline executable", hash(dest));
 assert.notEqual(hash(dest), expected);
 console.log("Installed 0.0.1, starting upgrade");
 const child = spawn(dest, [], { stdio: "inherit" });
@@ -180,7 +193,9 @@ if (mac) {
   const list = execFileSync("ps", ["-axo", "pid=,command="], {
     encoding: "utf8",
   });
-  const line = list.split("\n").find((line) => line.includes(dest));
+  const line = list
+    .split("\n")
+    .find((line) => line.includes(realpathSync(dest)) || line.includes(dest));
   assert(line, "Goose did not restart");
   const pid = Number(line.trim().split(/\s+/)[0]);
   run("ps", "-p", String(pid), "-o", "pid,%cpu,rss,etime");
@@ -193,6 +208,8 @@ if (mac) {
     $p | Select-Object Id,CPU,WorkingSet64,Responding | Format-List
     $p | Stop-Process -Force`),
   );
+  const { checkWindows } = await import("./webview.mjs");
+  await checkWindows(dest);
 }
 server.close();
 console.log(

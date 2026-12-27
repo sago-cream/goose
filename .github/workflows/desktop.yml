@@ -32,6 +32,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          cache-on-failure: true
       - run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml
       - name: Package universal Mac app
         if: runner.os == 'macOS'
