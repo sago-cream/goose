@@ -45,6 +45,7 @@ const sheet = new PNG({
 
 const assets = join(import.meta.dir, "../../static/assets");
 for (const { id } of flock) {
+  if (id === "sculpt") continue;
   if (isClassic(id)) {
     sheet.data.fill(0);
     for (const [name, { frame }] of Object.entries(atlas.frames))

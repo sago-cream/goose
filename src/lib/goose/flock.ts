@@ -1,5 +1,6 @@
 export const flock = [
   { id: "goose", name: "Classic", color: "#e3efff" },
+  { id: "sculpt", name: "3D", color: "#d8f0fc" },
   { id: "tuft", name: "Tuft", color: "#dcf4ec" },
   { id: "biscuit", name: "Biscuit", color: "#f8ead9" },
   { id: "pebble", name: "Pebble", color: "#e6e8f8" },
@@ -16,4 +17,4 @@ export const isClassic = (id: Skin): id is Classic =>
   id === "goose" || id === "tuft" || id === "biscuit" || id === "pebble";
 export const pixelArt = (id: Skin) => isClassic(id) || id === "brick";
 export const previewName = (id: Skin) =>
-  pixelArt(id) ? sheetName(id) : id + "_spritesheet.svg";
+  pixelArt(id) || id === "sculpt" ? sheetName(id) : id + "_spritesheet.svg";

@@ -1,9 +1,14 @@
 # Goose
 
-Goose Studio previews nine geese in a browser. Classic and its three close
+Goose Studio opens with a live 3D version of Classic. Drag the goose sideways
+or focus it and use the arrow keys to inspect it. Press Home or choose Reset
+view to return to the original angle. The 3D download is a transparent PNG
+sheet rendered at the default angle. Browsers without WebGL 2 play this sheet
+automatically.
+
+The other nine designs use sprites. Classic and its three close
 variants, Tuft, Biscuit, and Pebble, share a tall, white pixel-art silhouette.
-Play any of seven clips to
-compare Classic’s waddle, Pip’s hop, Ink’s high step, Fold’s rocking paper
+Play any of seven clips to compare Classic’s waddle, Pip’s hop, Ink’s high step, Fold’s rocking paper
 wings, Brick’s stomp, and Wisp’s glide side by side. Pause, step
 through frames, change speed, mirror the preview, or download the selected
 PNG sheet. The demo starts paused when reduced motion is enabled.
@@ -22,6 +27,7 @@ development.
 - Tauri 2 for the transparent desktop shell.
 - Rust for native bootstrap and window configuration.
 - SvelteKit and TypeScript for the overlay surface.
+- Three.js for the interactive model.
 - CSS sprite cropping and requestAnimationFrame for playback.
 - Bun for JavaScript package management and scripts.
 
@@ -72,7 +78,7 @@ The temporary Cargo target avoids stale Tauri generated permission files from ol
 
 ## Assets
 
-All nine PNGs share the frame coordinates in `static/assets/goose_spritesheet.json`.
+All ten PNGs share the frame coordinates in `static/assets/goose_spritesheet.json`.
 Animation clips are declared in `src/lib/goose/animationManifest.ts` and
 validated by `bun run sprites:check`.
 

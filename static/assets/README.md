@@ -1,5 +1,5 @@
 # Runtime assets
 
-All nine PNG sheets share the frame coordinates in `goose_spritesheet.json`.
+All ten PNG sheets share the frame coordinates in `goose_spritesheet.json`.
 The four SVG sheets provide scalable previews. Rebuild with
-`bun run sprites:rebuild` and validate with `bun run sprites:check`.
+`bun run sprites:rebuild` for the drawn sets or `bun run sprites:3d` for the model. Validate with `bun run sprites:check`.

@@ -1,7 +1,7 @@
 # Asset Pipeline
 
 Each entry in `src/lib/goose/flock.ts` selects a transparent PNG in
-`static/assets/`. All nine use the 128 by 128 pixel cells defined in
+`static/assets/`. All ten use the 128 by 128 pixel cells defined in
 `goose_spritesheet.json`. Its default image is Classic. To use another set
 in an external atlas loader, set `meta.image` to the downloaded filename.
 
@@ -49,11 +49,19 @@ bun run sprites:rebuild
 Classic, Tuft, Biscuit and Pebble are drawn in `tools/sprites/classic.ts`.
 Their shared 64-pixel grid scales to 128-pixel cells with a single hard
 outline. The original `tools/sprites/reference-goose.png` serves as a visual
-reference only. The other five sets each
+reference only. Five stylized sets each
 have a drawing function in `tools/sprites/birds.ts`. A shared frame name
 selects the action. Each drawing defines its own proportions, joints and
 walk cycle. The rebuilder renders the drawings to PNG using resvg. Pip,
 Ink, Fold and Wisp also ship vector previews for the enlarged stage.
+
+The tenth set is the 3D model in `src/lib/goose/model.ts`. After changing
+its geometry, lighting or key poses, run `bunx playwright install chromium`
+once and then `bun run sprites:3d` to regenerate `sculpt_spritesheet.png`.
+This separate step renders each pose in Chromium with software WebGL,
+downsamples it to the common grid, and preserves transparency. The checked-in
+sheet works without Chromium or Three.js at playback time. Use
+`bun run sprites:check` to validate the result.
 
 Frame durations are in `src/lib/goose/animationManifest.ts`. Use
 `frameStarts(set, clip)` to get each frame's starting time in milliseconds

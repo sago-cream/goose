@@ -63,7 +63,7 @@ export const animationFrames = {
 // Exposure times in milliseconds. Longer holds emphasize a planted foot,
 // anticipation before a jump, or the hover at the top of an arc.
 const exposures: Record<
-  Exclude<Skin, Classic>,
+  Exclude<Skin, Classic | "sculpt">,
   Record<GooseAnimationKey, number[]>
 > = {
   pip: {
@@ -131,9 +131,12 @@ const cadence: Record<Classic, number> = {
 
 export function frameStarts(skin: Skin, clip: GooseAnimationKey) {
   const starts = [0];
-  const durations = isClassic(skin)
-    ? classicTiming[clip].map((ms) => Math.round(ms * cadence[skin]))
-    : exposures[skin][clip];
+  const durations =
+    skin === "sculpt"
+      ? classicTiming[clip]
+      : isClassic(skin)
+        ? classicTiming[clip].map((ms) => Math.round(ms * cadence[skin]))
+        : exposures[skin][clip];
   for (const duration of durations)
     starts.push(starts[starts.length - 1] + duration);
   return starts;

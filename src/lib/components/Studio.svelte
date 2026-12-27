@@ -20,9 +20,10 @@
   import type { GooseAnimationKey } from "$lib/goose/types";
   import { startClock } from "$lib/goose/clock";
   import Meadow from "./Meadow.svelte";
+  import ModelView from "./ModelView.svelte";
   import Sprite from "./Sprite.svelte";
   const clips = Object.keys(animationFrames) as GooseAnimationKey[];
-  let skin = $state<(typeof flock)[number]>(flock[0]);
+  let skin = $state<(typeof flock)[number]>(flock[1]);
   let clip = $state<GooseAnimationKey>("walk");
   let elapsed = $state(0),
     speed = $state(1),
@@ -52,8 +53,13 @@
       <div class="scene">
         <Meadow />
         <div class="tag">{skin.name} <span>/</span> {clip}</div>
-        <div class="shadow"></div>
-        <div class="actor" class:classic={isClassic(skin.id)}>
+        <div class="shadow" class:ground={skin.id === "sculpt"}></div>
+        {#if skin.id === "sculpt"}<ModelView {elapsed} {clip} {flip} />{/if}
+        <div
+          class="actor"
+          class:classic={isClassic(skin.id)}
+          class:sculpt={skin.id === "sculpt"}
+        >
           <Sprite skin={skin.id} {clip} {elapsed} {flip} />
         </div>
       </div>
@@ -258,6 +264,18 @@
     aspect-ratio: 1;
     bottom: 7%;
   }
+  .actor.sculpt {
+    height: 89%;
+    bottom: 4%;
+    pointer-events: none;
+  }
+  .shadow.ground {
+    bottom: 9%;
+    aspect-ratio: 10;
+  }
+  .scene:has(:global(canvas[data-ready])) .actor.sculpt {
+    visibility: hidden;
+  }
   .actor.classic {
     height: 53%;
     bottom: 8%;
@@ -329,7 +347,7 @@
   .cards,
   .clips {
     display: grid;
-    grid-template-columns: repeat(9, minmax(0, 1fr));
+    grid-template-columns: repeat(10, minmax(0, 1fr));
     gap: 14px;
   }
   .cards button {
@@ -349,8 +367,8 @@
   }
   i {
     position: absolute;
-    right: 8px;
-    top: 8px;
+    left: 5px;
+    top: 5px;
     color: white;
     background: var(--blue);
     border-radius: 50%;
@@ -374,7 +392,7 @@
   }
   @media (max-width: 990px) {
     .cards {
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(5, 1fr);
     }
   }
   @media (max-width: 740px) {
@@ -400,19 +418,19 @@
       display: none;
     }
     .cards {
-      grid-template-columns: repeat(3, 1fr);
-      gap: 9px;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
     }
     .thumb {
-      width: 68px;
+      width: min(68px, 15vw);
     }
     .thumb.classic {
-      width: 54px;
-      margin-top: 14px;
+      width: min(54px, 12vw);
+      margin-top: min(14px, 3vw);
     }
     .cards button {
-      padding: 4px 0 7px;
-      font-size: 14px;
+      padding: 6px 0 7px;
+      font-size: clamp(11px, 3.2vw, 14px);
     }
     .clips {
       grid-template-columns: repeat(4, 1fr);
@@ -450,8 +468,8 @@
       font-size: 12px;
     }
     i {
-      right: 4px;
-      top: 4px;
+      left: 1px;
+      top: 1px;
       padding: 1px;
     }
   }

@@ -46,3 +46,44 @@ test("overlay runs without studio controls", async ({ page }) => {
   await expect(page.locator("span[aria-hidden]")).toBeVisible();
   await expect(page.getByRole("button")).toHaveCount(0);
 });
+
+test("rotate the detailed goose while paused and restore its view", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const rotation = page.getByRole("slider", { name: "Rotate goose" });
+  await expect(rotation).toHaveAttribute("data-ready", "true");
+  await rotation.press("ArrowRight");
+  await expect(rotation).toHaveAttribute("aria-valuenow", "15");
+  await page.getByRole("button", { name: "Reset view" }).click();
+  await expect(rotation).toHaveAttribute("aria-valuenow", "0");
+  const box = (await rotation.boundingBox())!;
+  await page.mouse.move(box.x + 80, box.y + 100);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 150, box.y + 100);
+  await page.mouse.up();
+  await expect(rotation).not.toHaveAttribute("aria-valuenow", "0");
+  await expect(
+    page.getByRole("button", { name: "Play", exact: true }),
+  ).toBeVisible();
+});
+
+test("3D retains playback when WebGL is unavailable", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = new Proxy(original, {
+      apply(target, self, args) {
+        return args[0] === "webgl2" ? null : Reflect.apply(target, self, args);
+      },
+    });
+  });
+  await page.goto("/");
+  await expect(page.getByText("Sprite preview")).toBeVisible();
+  const sprite = page.locator(".actor span");
+  await expect(sprite).toBeVisible();
+  const position = await sprite.evaluate(
+    (s) => getComputedStyle(s).backgroundPosition,
+  );
+  await page.getByRole("button", { name: "Next frame" }).click();
+  await expect(sprite).not.toHaveCSS("background-position", position);
+});

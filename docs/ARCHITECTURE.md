@@ -11,6 +11,12 @@ and playback time. Its controls use native buttons and a select for touch
 and keyboard access. `Meadow.svelte` draws a static pixel landscape once
 on a low-resolution canvas.
 
+The 3D set loads Three.js on demand in `ModelView.svelte`. The same frame
+boundaries drive both the PNG and the live model. The model interpolates
+between poses and applies the viewer’s rotation independently of clip time.
+If WebGL initialization fails the sprite remains visible. The desktop
+overlay loads neither the studio nor the model.
+
 ## Desktop overlay
 
 Tauri configures the transparent, click-through window in
