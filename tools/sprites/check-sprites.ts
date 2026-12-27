@@ -1,4 +1,4 @@
-import { columns, rows, timing } from "../../src/lib/goose/pixelMotion";
+import { columns, rows, timing, pose } from "../../src/lib/goose/pixelMotion";
 import assert from "node:assert/strict";
 import { renderClassic } from "./classic-motion";
 const resolution = 64;
@@ -20,12 +20,48 @@ const runtime = PNG.sync.read(
 );
 assert.equal(spriteSheet.width, columns * 128);
 assert.equal(spriteSheet.height, rows.length * 128);
+// Non-looping sequences share a physical pose at each handoff.
+for (const [from, to] of [
+  ["pickup", "kick"],
+  ["kick", "struggle"],
+  ["struggle", "dangle"],
+  ["sit", "sleep"],
+  ["sleep", "wake"],
+  ["wake", "idle"],
+  ["hop", "land"],
+  ["glide", "land"],
+  ["flutter", "land"],
+  ["land", "perch"],
+  ["perch", "idle"],
+] as const) {
+  const next = renderClassic(to, 0);
+  assert.ok(
+    renderClassic(from, columns - 1).every((pixel, j) => pixel === next[j]),
+    from + " must connect to " + to,
+  );
+}
 for (const [row, clip] of rows.entries()) {
   const starts = frameStarts(clip);
   assert.equal(timing[clip].length, columns);
   for (let i = 0; i < columns; i++) {
     assert.equal(frameAt(starts, starts[i]), i);
     const pixels = renderClassic(clip, i);
+    // All anatomy must touch the body on the eight-neighbor pixel grid.
+    // Only the tiny sound marks next to the bill may be detached.
+    const mask = pixels.slice();
+    const stack = [mask.findIndex(Boolean)];
+    while (stack.length) {
+      const k = stack.pop()!;
+      if (!mask[k]) continue;
+      mask[k] = 0;
+      for (const offset of [-65, -64, -63, -1, 1, 63, 64, 65])
+        if (mask[k + offset]) stack.push(k + offset);
+    }
+    const detached = mask.reduce((sum, c) => sum + Number(!!c), 0);
+    assert.ok(
+      detached === 0 || (pose(clip, i).call && detached <= 24),
+      clip + " detached pixels in frame " + i,
+    );
     if (
       [
         "idle",

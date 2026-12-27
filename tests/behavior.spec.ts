@@ -1,5 +1,10 @@
+import {
+  frameStarts,
+  GOOSE_RENDERING,
+} from "../src/lib/goose/animationManifest";
+import { pose, stride } from "../src/lib/goose/pixelMotion";
 import { test, expect } from "@playwright/test";
-import { Behavior, heldPose } from "../src/lib/goose/behavior";
+import { Behavior, heldPose, gaitSpeed } from "../src/lib/goose/behavior";
 import { createInitialGooseMotion } from "../src/lib/goose/motion";
 
 const bounds = { width: 900, height: 640, floorY: 520 };
@@ -54,7 +59,7 @@ test("handling, missed chases, rest and quiet calls have bounded sequences", () 
     "kick",
     "struggle",
     "dangle",
-    "kick",
+    "struggle",
   ]);
   const pet = setup();
   const { brain, run, seen } = pet;
@@ -117,4 +122,56 @@ test("idle overlay sleeps between frames", async ({ page }) => {
   expect(result.frames).toBe(0);
   expect(result.timers).toBeGreaterThan(0);
   expect(result.timers).toBeLessThanOrEqual(10);
+});
+
+test("takeoff waits for push-off and lands before settling", () => {
+  for (const clip of ["hop", "flutter", "glide"] as const) {
+    const { brain, actor } = setup();
+    const bird = { ...actor, y: 330 };
+    brain.preview(clip, bird, bounds);
+    const motion = brain.stage!;
+    const load = frameStarts(clip)[3];
+    const planted = brain.tick(bird, load, bounds);
+    expect([planted.x, planted.y]).toEqual([bird.x, bird.y]);
+    const airborne = brain.tick(planted, motion.duration / 2 - load, bounds);
+    expect(airborne.x).toBeGreaterThan(bird.x);
+    const landed = brain.tick(airborne, motion.duration / 2, bounds);
+    expect([landed.x, landed.y]).toEqual([motion.toX, motion.toY]);
+    expect(brain.stage?.clip).toBe("land");
+    brain.tick(landed, brain.stage!.duration, bounds);
+    expect(brain.stage?.clip).toBe("perch");
+  }
+});
+
+test("the support foot stays within one sprite pixel across each step", () => {
+  for (const clip of [
+    "walk",
+    "run",
+    "follow",
+    "stalk",
+    "chase",
+    "carry",
+  ] as const) {
+    const times = frameStarts(clip);
+    for (const side of [1, -1]) {
+      const positions = times
+        .slice(0, 16)
+        .map((ms, i) => {
+          const p = pose(clip, i);
+          if (side * p.lift > 0 || p.jump > 0.5) return;
+          return (
+            (gaitSpeed(clip) * ms) / (2 * GOOSE_RENDERING.spriteScale) +
+            Math.round(28 + (p.step * side * stride(clip)) / 2)
+          );
+        })
+        .filter((x) => x !== undefined);
+      // The far foot at frame zero is starting its support phase. The
+      // near foot at frame zero is just leaving the previous step.
+      if (side === 1) positions.shift();
+      expect(positions.length).toBeGreaterThan(2);
+      expect(
+        Math.max(...positions) - Math.min(...positions),
+      ).toBeLessThanOrEqual(1.1);
+    }
+  }
 });
