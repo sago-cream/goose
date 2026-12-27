@@ -74,7 +74,9 @@ Automatic checks are off by default. Choose **Install and Restart** to
 download and verify the update, or **Later** to keep your current version.
 Drag the Mac app into Applications before using the updater.
 
-The update feed becomes available with the first published release.
+The first release establishes the feed. See the [desktop release checklist](docs/RELEASE.md)
+for rehearsal, signing, publication and recovery. Current builds use ad hoc Mac signing
+and do not include Apple notarization or Windows Authenticode signing.
 
 ## Stack
 
