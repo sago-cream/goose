@@ -1,12 +1,7 @@
 export type GooseDirection = -1 | 1;
-export type GooseMotionState =
-  | "idle"
-  | "walk"
-  | "turn"
-  | "inspect"
-  | "honk"
-  | "hydrate";
-export type GooseAnimationKey = GooseMotionState | "alert";
+export type GooseMotionState = "idle" | "walk" | "turn" | "inspect";
+export type GooseAnimationKey = GooseMotionState | "alert" | "hydrate" | "honk";
+export type PixelClip = GooseAnimationKey | "posture" | "wait" | "cheer";
 
 export interface BootstrapState {
   appName: string;

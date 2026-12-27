@@ -1,4 +1,4 @@
-import type { GooseAnimationKey } from "./types";
+import type { PixelClip } from "./types";
 
 // One row per action in the exported sheet. A held pose costs no extra cells.
 export const timing = {
@@ -11,23 +11,32 @@ export const timing = {
   inspect: [
     180, 110, 90, 85, 75, 100, 230, 70, 65, 195, 75, 100, 130, 90, 90, 170,
   ],
-  honk: [180, 95, 90, 70, 50, 65, 125, 55, 70, 75, 55, 95, 60, 85, 130, 190],
+  honk: [130, 90, 90, 80, 75, 65, 85, 145, 75, 90, 95, 120, 120, 135, 160, 200],
   hydrate: [
-    250, 110, 120, 105, 110, 105, 240, 155, 95, 100, 120, 230, 165, 145, 120,
-    250,
+    140, 100, 95, 95, 100, 100, 125, 150, 240, 160, 180, 300, 350, 150, 140,
+    160,
   ],
   alert: [
-    220, 70, 55, 45, 60, 95, 180, 80, 105, 160, 80, 80, 90, 110, 150, 190,
+    100, 75, 75, 80, 95, 125, 170, 220, 130, 100, 105, 110, 130, 110, 90, 80,
   ],
-} satisfies Record<GooseAnimationKey, number[]>;
-export const rows = Object.keys(timing) as GooseAnimationKey[];
+  posture: [
+    170, 110, 130, 150, 310, 135, 105, 100, 110, 140, 250, 440, 280, 180, 165,
+    170,
+  ],
+  wait: [
+    420, 240, 220, 210, 190, 180, 170, 310, 240, 145, 90, 180, 180, 190, 220,
+    350,
+  ],
+  cheer: [65, 70, 70, 55, 65, 70, 85, 95, 70, 55, 70, 85, 100, 110, 130, 160],
+} satisfies Record<PixelClip, number[]>;
+export const rows = Object.keys(timing) as PixelClip[];
 export const columns = 16;
 export const pivot = 8;
 export const strideLength = 9.4;
 export const viewScale = 0.93;
 export const defaultYaw = 0.34;
 
-export function pose(clip: GooseAnimationKey, i: number) {
+export function pose(clip: PixelClip, i: number) {
   const p = {
     x: 0,
     y: 0,
@@ -45,8 +54,10 @@ export function pose(clip: GooseAnimationKey, i: number) {
     blink: false,
     jaw: 0,
     throat: 0,
-    bowl: 0,
-    ripple: 0,
+    offer: 0,
+    spread: 0,
+    jump: 0,
+    smile: false,
     call: 0,
     step: 0,
     lift: 0,
@@ -56,14 +67,14 @@ export function pose(clip: GooseAnimationKey, i: number) {
   switch (clip) {
     case "idle": {
       const inhale = (1 - Math.cos(t)) * 0.5;
-      p.chest = inhale * 0.65;
+      p.chest = inhale * 0.48;
       p.headY += inhale * 0.85;
       p.glance = [
         0, 0, 0, 0, 0.06, 0.17, 0.27, 0.31, 0.3, 0.28, 0.22, 0.14, 0.06, 0, 0,
         0,
       ][i];
       p.blink = i === 10;
-      p.tail = i === 15 ? 0 : Math.sin(2 * t) * 0.85;
+      p.tail = i === 12 ? 1.4 : i === 13 ? -0.7 : 0;
       break;
     }
     case "walk": {
@@ -75,8 +86,8 @@ export function pose(clip: GooseAnimationKey, i: number) {
       p.roll = -0.095 * Math.sin(t);
       p.y = 1.5 * Math.sin(t) ** 2;
       p.yaw = 0.085 * Math.sin(t);
-      p.headX -= 1.15 * Math.sin(2 * t);
-      p.headY -= 0.63 * Math.sin(t) ** 2;
+      p.headX -= 0.85 * Math.sin(2 * t);
+      p.headY -= 1.2 * Math.sin(t) ** 2;
       p.tail = Math.sin(2 * t - 0.25) + 0.2474;
       p.wing = 0.09 * Math.sin(t) ** 2;
       break;
@@ -93,7 +104,7 @@ export function pose(clip: GooseAnimationKey, i: number) {
       ][i];
       p.plant = i === 15 ? 0 : Math.sin(t * 4) * 1.9;
       p.y = Math.abs(p.plant) * 0.65;
-      p.wing = 0.22 * twist;
+      p.wing = 0.12 * twist;
       p.tail = i === 15 ? 0 : Math.sin(t) * 1.6;
       break;
     }
@@ -103,8 +114,8 @@ export function pose(clip: GooseAnimationKey, i: number) {
         0.1, 0.02, 0,
       ][i];
       p.headX += lean * 11;
-      p.headY -= lean * 20;
-      p.pitch = -lean * 0.85;
+      p.headY -= lean * 23;
+      p.pitch = -lean * 1.02;
       p.glance = [
         0, 0, 0, 0, 0, 0.12, 0.25, 0.38, 0.53, 0.56, 0.43, 0.3, 0.17, 0.08, 0,
         0,
@@ -114,71 +125,119 @@ export function pose(clip: GooseAnimationKey, i: number) {
       p.blink = i === 11;
       break;
     }
-    case "honk": {
-      // Draw breath, brace, project, catch the breath and answer with a shorter call.
-      const wind = [
-        0, 0.3, 0.79, 1, 0.65, 0.2, 0, 0, 0.18, 0.4, 0.19, 0, 0, 0, 0, 0,
+    case "alert": {
+      // Notice the person, turn to meet their eyes, give a small nod.
+      const look = [
+        0, 0.08, 0.26, 0.48, 0.74, 0.92, 1, 1, 1, 1, 0.95, 0.84, 0.65, 0.4,
+        0.16, 0,
       ][i];
-      const push = [
-        0, 0, 0, 0, 0.32, 0.85, 1, 0.88, 0.38, 0.12, 0.63, 0.82, 0.37, 0.1,
-        -0.04, 0,
+      p.yaw = -0.52 * look;
+      p.glance = 0.69 * look;
+      p.headX -= look * 2;
+      p.headY += look * 2;
+      p.pitch = [
+        0, 0, 0.04, 0.08, 0.08, 0.05, 0, 0, -0.16, -0.36, -0.2, -0.04, 0, 0.02,
+        0, 0,
       ][i];
-      p.jaw = [
-        0, 0, 0, 0, 0.12, 0.64, 0.78, 0.42, 0.04, 0, 0.44, 0.66, 0.19, 0, 0, 0,
-      ][i];
-      p.headX += push * 5.5 - wind * 3;
-      p.headY += push * 1.8 - wind * 5;
-      p.pitch = 0.32 * push - 0.2 * wind;
-      p.chest = 1.65 * wind + 0.63 * push;
-      p.y = -wind * 1.9 + push * 0.75;
-      p.x = push * 0.8 - wind;
-      p.wing = push * 0.46 + wind * 0.18;
-      p.tail = -push * 2 + wind * 2;
-      p.throat = wind * 0.94;
-      p.blink = i === 6 || i === 11;
-      p.call = i === 5 || i === 10 ? 1 : i === 6 || i === 11 ? 2 : 0;
+      p.blink = i === 9;
       break;
     }
     case "hydrate": {
-      // The bill reaches the water, scoops, then tips up before the throat moves.
-      p.bowl = [0, 0.45, 0.9, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.85, 0.38, 0][i];
-      p.headX = [7, 8, 11, 15, 18, 20, 20, 20, 19, 16, 11, 6, 5, 6, 7, 7][i];
-      p.headY = [
-        45, 43, 38, 31, 25, 22, 19, 19, 22, 28, 38, 46, 47, 46, 45, 45,
+      // Find the glass, bring it forward on the near wing, then look up at the viewer.
+      const reach = [
+        0, 0.05, 0.14, 0.31, 0.53, 0.72, 0.88, 0.97, 1, 1, 1, 1, 1, 0.8, 0.35,
+        0,
       ][i];
-      p.pitch = [
-        0, -0.19, -0.39, -0.53, -0.66, -0.82, -0.98, -0.92, -0.4, -0.07, 0.32,
-        0.86, 0.75, 0.35, 0.09, 0,
+      const look = [
+        0, 0.1, 0.28, 0.48, 0.7, 0.86, 0.93, 1, 0.94, 0.56, 0.17, 0, 0, 0.1,
+        0.06, 0,
       ][i];
-      p.jaw = i === 6 ? 0.16 : i === 8 ? 0.07 : 0;
-      p.ripple = i === 6 ? 1 : i === 7 ? 2 : i === 8 ? 3 : 0;
-      p.throat = i === 11 ? 1 : i === 12 ? 1.25 : i === 13 ? 0.68 : 0;
-      p.blink = i === 7 || i === 12;
-      const bend = Math.max(0, (45 - p.headY) / 26);
-      p.y = -2 * bend;
-      p.tail = 4 * bend;
-      p.chest = -bend;
-      p.wing = bend * 0.18;
+      p.offer = reach;
+      p.yaw = 0.18 * reach;
+      p.glance = reach * 0.83;
+      p.headY -= look * 5;
+      p.headX += look * 3;
+      p.pitch = -0.68 * look;
+      p.z = -reach * 1.4;
+      p.blink = i === 4;
       break;
     }
-    case "alert": {
+    case "posture": {
+      // Show the contrast between a slouch and a tall open stretch.
+      const curl = [
+        0, 0.22, 0.51, 0.84, 1, 0.88, 0.54, 0.18, 0, 0, 0, 0, 0, 0, 0, 0,
+      ][i];
       const up = [
-        0, -0.42, -0.7, 0.18, 0.86, 1, 0.94, 0.84, 0.86, 0.87, 0.74, 0.47, 0.19,
-        -0.06, 0.02, 0,
+        0, 0, 0, 0, 0, 0, 0.07, 0.22, 0.48, 0.78, 0.96, 1, 0.86, 0.58, 0.22, 0,
       ][i];
-      p.y = up * 1.8;
-      p.headY += up * 1.8;
-      p.headX -= up * 2.5;
-      p.glance = [
-        0, 0, 0, -0.14, -0.45, -0.72, -0.8, -0.33, 0.31, 0.68, 0.63, 0.46, 0.23,
-        0.06, 0, 0,
+      p.yaw = -0.94 * Math.max(up, curl * 0.6);
+      p.headX += curl * 5 - up * 5;
+      p.headY += up * 3 - curl * 11;
+      p.y = up * 1.55 - curl * 2.2;
+      p.pitch = 0.37 * up - 0.68 * curl;
+      p.spread = up;
+      p.chest = up * 1.25 - curl;
+      p.blink = i === 4 || i === 11 || i === 12;
+      break;
+    }
+    case "wait": {
+      // Stay facing the person. One questioning tilt, then a long still hold.
+      const tilt = [
+        0, 0.05, 0.17, 0.33, 0.58, 0.85, 1, 1, 0.84, 0.6, 0.32, 0.1, 0, 0, 0, 0,
       ][i];
-      p.wing = [
-        0, 0, 0.14, 0.48, 0.88, 0.72, 0.4, 0.26, 0.2, 0.18, 0.16, 0.1, 0.05, 0,
+      const face = [
+        0, 0.25, 0.6, 0.9, 1, 1, 1, 1, 1, 1, 1, 1, 0.92, 0.64, 0.27, 0,
+      ][i];
+      p.yaw = -0.53 * face;
+      p.glance = 0.7 * face;
+      p.headY -= tilt * 2.4;
+      p.headZ += tilt * 3.1;
+      p.pitch = -0.11 * tilt;
+      p.blink = i === 10;
+      p.chest = 0.32 * Math.sin(t) * face;
+      break;
+    }
+    case "honk": {
+      // A single short call after waiting. Feet stay planted during the recoil.
+      const wind = [0, 0.18, 0.48, 0.8, 1, 0.6, 0.1, 0, 0, 0, 0, 0, 0, 0, 0, 0][
+        i
+      ];
+      const push = [
+        0, 0, 0, 0, 0, 0.26, 0.85, 1, 0.81, 0.48, 0.14, -0.1, -0.12, -0.06, 0,
+        0,
+      ][i];
+      p.jaw = [0, 0, 0, 0, 0, 0.18, 0.57, 0.83, 0.58, 0.24, 0, 0, 0, 0, 0, 0][
+        i
+      ];
+      p.headX += push * 4.4 - wind * 3.6;
+      p.headY += push * 1.9 - wind * 5;
+      p.pitch = 0.29 * push - 0.26 * wind;
+      p.chest = wind * 1.7 + push * 0.54;
+      p.y = push * 0.75 - wind * 1.9;
+      p.x = push - wind;
+      p.throat = wind;
+      p.tail = -push * 1.8 + wind;
+      p.wing = 0.24 * Math.max(0, push);
+      p.call = i === 6 ? 1 : i === 7 || i === 8 ? 2 : 0;
+      p.blink = i === 7 || i === 8;
+      break;
+    }
+    case "cheer": {
+      const hop = [
+        0, -0.16, -0.34, -0.24, 0.16, 0.62, 0.94, 1, 0.78, 0.36, 0, -0.24,
+        -0.09, 0.05, 0, 0,
+      ][i];
+      p.jump = Math.max(0, hop) * 5.1;
+      p.y = hop * 5.1;
+      p.headY -= Math.max(0, hop) * 1.4;
+      p.spread = [
+        0, 0, 0, 0.09, 0.51, 0.96, 1, 0.77, 0.44, 0.77, 0.62, 0.26, 0.14, 0.03,
         0, 0,
       ][i];
-      p.tail = -up * 1.7;
-      p.blink = i === 2 || i === 13;
+      p.yaw = -0.73 * p.spread;
+      p.smile = i >= 4 && i <= 11;
+      p.tail = hop * 1.7;
+      p.pitch = 0.14 * hop;
       break;
     }
   }

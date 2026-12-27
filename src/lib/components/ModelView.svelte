@@ -1,13 +1,13 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { GooseAnimationKey } from "$lib/goose/types";
+  import type { PixelClip } from "$lib/goose/types";
   import { frameAt, frameStarts } from "$lib/goose/animationManifest";
   import { renderPixels, resolution } from "$lib/goose/model";
   let {
     elapsed,
     clip,
     flip,
-  }: { elapsed: number; clip: GooseAnimationKey; flip: boolean } = $props();
+  }: { elapsed: number; clip: PixelClip; flip: boolean } = $props();
   let context = $state.raw<CanvasRenderingContext2D>();
   let canvas = $state<HTMLCanvasElement>();
   let angle = $state(0);

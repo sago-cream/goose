@@ -64,7 +64,7 @@ function nextIdleState(
     speed: 0,
     state: "idle",
     stateTimerMs: 0,
-    stateDurationMs: randomBetween(1400, 3600),
+    stateDurationMs: cycle("idle") * (Math.random() < 0.5 ? 2 : 3),
   };
 }
 
@@ -82,34 +82,6 @@ function nextInspectState(
   };
 }
 
-function nextHonkState(
-  snapshot: GooseMotionSnapshot,
-  bounds: GooseMotionBounds,
-): GooseMotionSnapshot {
-  return {
-    ...settleAtFloor(snapshot, bounds),
-    targetX: snapshot.x,
-    speed: 0,
-    state: "honk",
-    stateTimerMs: 0,
-    stateDurationMs: cycle("honk"),
-  };
-}
-
-function nextHydrateState(
-  snapshot: GooseMotionSnapshot,
-  bounds: GooseMotionBounds,
-): GooseMotionSnapshot {
-  return {
-    ...settleAtFloor(snapshot, bounds),
-    targetX: snapshot.x,
-    speed: 0,
-    state: "hydrate",
-    stateTimerMs: 0,
-    stateDurationMs: cycle("hydrate"),
-  };
-}
-
 function createWalkSnapshot(
   snapshot: GooseMotionSnapshot,
   bounds: GooseMotionBounds,
@@ -123,7 +95,7 @@ function createWalkSnapshot(
     speed: walkSpeed,
     state: "walk",
     stateTimerMs: 0,
-    stateDurationMs: randomBetween(3200, 5400),
+    stateDurationMs: cycle("walk") * Math.floor(randomBetween(4, 7)),
   };
 }
 
@@ -158,7 +130,7 @@ function resumeWalkAfterTurn(
     speed: snapshot.speed || walkSpeed,
     state: "walk",
     stateTimerMs: 0,
-    stateDurationMs: randomBetween(3200, 5400),
+    stateDurationMs: cycle("walk") * Math.floor(randomBetween(4, 7)),
   };
 }
 
@@ -168,15 +140,7 @@ function nextAmbientState(
 ): GooseMotionSnapshot {
   const roll = Math.random();
 
-  if (roll > 0.88) {
-    return nextHydrateState(snapshot, bounds);
-  }
-
   if (roll > 0.72) {
-    return nextHonkState(snapshot, bounds);
-  }
-
-  if (roll > 0.38) {
     return nextInspectState(snapshot, bounds);
   }
 
@@ -259,11 +223,7 @@ export function tickGooseMotion(
     return settleAtFloor(nextSnapshot, bounds);
   }
 
-  if (
-    nextSnapshot.state === "inspect" ||
-    nextSnapshot.state === "honk" ||
-    nextSnapshot.state === "hydrate"
-  ) {
+  if (nextSnapshot.state === "inspect") {
     return Math.random() > 0.35
       ? nextWalkState(nextSnapshot, bounds)
       : nextIdleState(nextSnapshot, bounds);

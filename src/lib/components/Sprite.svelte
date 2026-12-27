@@ -7,7 +7,7 @@
     frameAt,
     frameStarts,
   } from "$lib/goose/animationManifest";
-  import type { GooseAnimationKey } from "$lib/goose/types";
+  import type { PixelClip } from "$lib/goose/types";
   let {
     skin,
     clip = "idle",
@@ -15,7 +15,7 @@
     flip = false,
   }: {
     skin: Skin;
-    clip?: GooseAnimationKey;
+    clip?: PixelClip;
     elapsed?: number;
     flip?: boolean;
   } = $props();
@@ -29,7 +29,9 @@
         cols: columns,
         rows: rows.length,
       };
-    const name = animationFrames[clip][i] as keyof typeof atlas.frames;
+    const name = animationFrames[
+      clip in animationFrames ? (clip as keyof typeof animationFrames) : "idle"
+    ][i] as keyof typeof atlas.frames;
     const rect = atlas.frames[name].frame;
     const { w, h } = atlas.meta.size;
     return {

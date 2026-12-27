@@ -1,5 +1,5 @@
 import { pose, strideLength, viewScale, defaultYaw } from "./pixelMotion";
-import type { GooseAnimationKey } from "./types";
+import type { PixelClip } from "./types";
 
 export const resolution = 64;
 type Point = [number, number, number];
@@ -23,11 +23,7 @@ const mix = (a: Point, b: Point, t: number): Point => [
 
 // Ray cast overlapping rounded volumes directly into a small depth buffer.
 // Keeping the outline in screen pixels gives it the same weight at every yaw.
-export function renderPixels(
-  clip: GooseAnimationKey,
-  frame: number,
-  angle = 0,
-) {
+export function renderPixels(clip: PixelClip, frame: number, angle = 0) {
   const p = pose(clip, frame);
   const yaw = angle + defaultYaw - p.yaw;
   const c = Math.cos(yaw),
@@ -118,7 +114,10 @@ export function renderPixels(
   for (const sign of [-1, 1]) {
     const ankle: Point = [
       -1 + sign * (clip === "walk" ? (strideLength / 2) * p.step : -3.1),
-      1.7 + Math.max(0, p.lift * sign) * 5 + Math.max(0, p.plant * sign),
+      1.7 +
+        p.jump +
+        Math.max(0, p.lift * sign) * 5 +
+        Math.max(0, p.plant * sign),
       sign * 4.4,
     ];
     link(add(body, 1 - sign * 1.3, -9, sign * 4), ankle, 1.18, web, 3);
@@ -154,7 +153,7 @@ export function renderPixels(
       b = mix(controlA, controlB, t),
       d = mix(controlB, head, t);
     const point = mix(mix(a, b, t), mix(b, d, t), t);
-    const swallow = clip === "hydrate" ? (13 - frame) * 0.35 : 0.8;
+    const swallow = 0.8;
     const r =
       3.56 +
       1.9 * (1 - t) ** 5 +
@@ -163,6 +162,24 @@ export function renderPixels(
   }
   for (const sign of [-1, 1]) {
     const base = add(body, 0, 1 + sign * p.roll * 10, sign * 8.8);
+    if (p.spread > 0 || (p.offer > 0 && sign === 1)) {
+      const reach = p.offer || p.spread;
+      const sweep = p.offer * 2.64 + p.spread * 1.46;
+      // Open each folded wing around its shoulder. The outer primaries
+      // fan higher and farther than the short inner feathers.
+      for (let k = 0; k < 6; k++) {
+        const length = 14 - k * 0.94 + reach * 3;
+        const end = add(
+          base,
+          -Math.cos(sweep) * length,
+          4 - k * 1.54 + p.spread * (12 - 1.26 * k) + p.offer * 1.8,
+          sign * (1.2 + Math.sin(sweep) * length),
+        );
+        link(add(base, 2, 1 - k * 0.72, 0), end, 2.25, k % 2 ? wing : white, 2);
+      }
+      oval(base, [8 - 4 * reach, 1, sign * 5 * reach], 5, white, 2);
+      continue;
+    }
     const reach = sign * (1.6 + 10 * p.wing);
     oval(base, [10.7, -1.4, -reach * 0.45], 5.28, wing, 2);
     for (let k = 0; k < 3; k++) {
@@ -200,15 +217,24 @@ export function renderPixels(
   }
   oval(head, [0, 6.25, 0], 6.55, white, 4);
   for (const sign of [-1, 1]) {
-    const eye = local(2.5, 1, sign * 6.2);
+    const eye = local(3.5, 1, sign * 5.55);
     const [ex, ey, ez] = project(eye);
     // Snap the glint and eyelid to one shared pixel anchor.
     const px = Math.round(ex) - 1,
       py = Math.round(ey);
+    if (p.smile && ez + 1.15 >= depth[py * size + px]) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const j = (py + Math.abs(dx)) * size + px + dx;
+        colors[j] = ink;
+        parts[j] = 5;
+        depth[j] = ez + 1;
+      }
+      continue;
+    }
     for (let y = p.blink ? 0 : -1; y <= (p.blink ? 0 : 1); y++)
       for (let x = 0; x < 2; x++) {
         const j = (py + y) * size + px + x;
-        if (depth[j] > ez + 1.15) continue;
+        if (depth[j] > ez + 1.6) continue;
         colors[j] = x === 0 && y === -1 ? 0x77768a : ink;
         parts[j] = 5;
         depth[j] = ez + 1.15;
@@ -226,27 +252,42 @@ export function renderPixels(
   link(local(4.9, 0.05, 0), local(11.3, -0.5, 0), 1.86, bill, 7);
   for (const sign of [-1, 1])
     ball(local(7.6, 0.46, sign * 1.59), 0.58, [0x953e21], 7);
-  if (p.bowl > 0) {
-    const bowl: Point = [21, 0, 0];
-    const h = 5 * p.bowl;
-    for (let j = 1; j <= Math.ceil(h); j++)
-      oval(
-        add(bowl, 0, Math.min(j, h), 0),
-        [0, 1.1, 0],
-        (5.7 + j * 0.3) * p.bowl,
-        j === 1 ? [0x205391] : [0x2464a2, 0x2684c8, 0x2e9bd8, 0x54bbf1],
-        8,
-      );
-    oval(add(bowl, 0, h + 0.5, 0), [0, 0.74, 0], 7.2 * p.bowl, [0x155f93], 8);
-    oval(add(bowl, 0, h + 1.38, 0), [0, 0.55, 0], 6.35 * p.bowl, [0x61e1ff], 8);
-    if (p.ripple)
-      for (const sign of [-1, 1])
-        ball(
-          add(bowl, sign * (2 + p.ripple), h + 2 + (p.ripple === 2 ? 2 : 0), 2),
-          0.95,
-          blue,
-          8,
-        );
+  if (p.offer > 0.31) {
+    // Lift a tapered glass on the wing. Water, rim and highlights use the
+    // same depth buffer as the bird, including when seen from behind.
+    const scale = Math.min(1, (p.offer - 0.31) * 2.1);
+    const center = add(
+      body,
+      15 * p.offer,
+      4 + p.offer * 1.65,
+      12 + 5 * p.offer,
+    );
+    for (let j = 0; j <= 13; j++) {
+      const r = (4.4 + j * 0.108) * scale;
+      const tint =
+        j === 0 || j === 13
+          ? [0x224469]
+          : j === 10
+            ? [0xacfaff]
+            : j > 10
+              ? [0x89c8e3, 0xabdef3, 0xd5f5ff, 0xffffff]
+              : blue;
+      oval(add(center, 0, j * scale, 0), [0, 0.88, 0], r, tint, 8);
+    }
+    oval(
+      add(center, 0, 13.45 * scale, 0),
+      [0, 0.51, 0],
+      5.15 * scale,
+      [0xb5efff],
+      8,
+    );
+    link(
+      add(center, -2 * scale, 5 * scale, 4.9 * scale),
+      add(center, -2 * scale, 10 * scale, 5.3 * scale),
+      0.65 * scale,
+      [0xf3ffff],
+      8,
+    );
   }
   if (p.call && Math.abs(Math.cos(yaw)) > 0.55) {
     for (const a of [-0.58, 0, 0.58]) {
