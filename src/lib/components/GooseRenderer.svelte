@@ -25,9 +25,7 @@
     size = 128 * settings.spriteScale;
   const key = "goose.reminders.v1";
   const plan = schedule(Date.now());
-  let skin = $state<"goose" | "sculpt">("sculpt");
   try {
-    if (localStorage.getItem("goose.skin") === "goose") skin = "goose";
     const stored = JSON.parse(localStorage.getItem(key) ?? "null");
     if (
       stored &&
@@ -42,7 +40,6 @@
   }
   function save() {
     try {
-      localStorage.setItem("goose.skin", skin);
       localStorage.setItem(key, JSON.stringify(plan));
     } catch {
       /* Keep this session running. */
@@ -98,11 +95,6 @@
     kind = undefined;
   }
   function action(id: string) {
-    if (id === "classic" || id === "sculpt") {
-      skin = id === "classic" ? "goose" : "sculpt";
-      save();
-      return;
-    }
     const now = Date.now();
     if (id === "pause" || id === "quiet") {
       if (id === "pause") {
@@ -182,7 +174,6 @@
     "px) translate(-50%,-100%)"}
 >
   <Sprite
-    {skin}
     clip={current?.clip ?? actor.state}
     elapsed={current?.elapsed ?? actor.stateTimerMs}
     flip={(actor.direction === -1) !== !!current?.reverse}

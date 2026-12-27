@@ -8,17 +8,11 @@
     Pause,
     Play,
     FlipHorizontal2,
-    Check,
     ChevronDown,
     StepForward,
     StepBack,
   } from "lucide-svelte";
-  import { flock, isCompanion, isClassic, sheetName } from "$lib/goose/flock";
-  import {
-    animationFrames,
-    frameAt,
-    frameStarts,
-  } from "$lib/goose/animationManifest";
+  import { frameAt, frameStarts } from "$lib/goose/animationManifest";
   import {
     cue,
     type BreakKind,
@@ -26,13 +20,10 @@
     type Response,
   } from "$lib/goose/reminders";
   import { rows } from "$lib/goose/pixelMotion";
-  import type { PixelClip, GooseAnimationKey } from "$lib/goose/types";
+  import type { PixelClip } from "$lib/goose/types";
   import { startClock } from "$lib/goose/clock";
   import Meadow from "./Meadow.svelte";
-  import ModelView from "./ModelView.svelte";
   import Sprite from "./Sprite.svelte";
-  const clips = Object.keys(animationFrames) as GooseAnimationKey[];
-  let skin = $state<(typeof flock)[number]>(flock[1]);
   let demo = $state<BreakKind>();
   let reply = $state<Response>();
   let time = $state(0);
@@ -53,7 +44,7 @@
     speed = $state(1),
     flip = $state(false);
   let playing = $state(!matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const starts = $derived(frameStarts(skin.id, clip));
+  const starts = $derived(frameStarts(clip));
   const count = $derived(starts.length - 1);
   const index = $derived(frameAt(starts, elapsed));
   $effect(() => {
@@ -73,8 +64,8 @@
 <main>
   <div class="wrap">
     <header>
-      <h1><span class="logo"><Sprite skin="goose" /></span>Goose Studio</h1>
-      <a href={"/assets/" + sheetName(skin.id)} download
+      <h1><span class="logo"><Sprite /></span>Goose Studio</h1>
+      <a href="/assets/classic_spritesheet.png" download
         ><Download size={18} />Download<span> sheet</span></a
       >
     </header>
@@ -85,33 +76,22 @@
           <div class="tag">{demo} break <span>/</span> {current.clip}</div>
           <div
             class="moving"
-            class:flat={skin.id === "goose"}
             style:transform={"translateX(" +
               (current.travel - 0.51) * 100 +
               "%)"}
           >
             <div class="shade"></div>
             <Sprite
-              skin={skin.id}
               clip={current.clip}
               elapsed={current.elapsed}
               flip={current.reverse}
             />
           </div>
         {:else}
-          <div class="tag">{skin.name} <span>/</span> {clip}</div>
-          <div
-            class="shadow"
-            class:flat={skin.id === "goose"}
-            class:ground={isCompanion(skin.id)}
-          ></div>
-          {#if skin.id === "sculpt"}<ModelView {elapsed} {clip} {flip} />{/if}
-          <div
-            class="actor"
-            class:classic={isClassic(skin.id) && skin.id !== "goose"}
-            class:sculpt={isCompanion(skin.id)}
-          >
-            <Sprite skin={skin.id} {clip} {elapsed} {flip} />
+          <div class="tag">Classic <span>/</span> {clip}</div>
+          <div class="shadow"></div>
+          <div class="actor">
+            <Sprite {clip} {elapsed} {flip} />
           </div>
         {/if}
       </div>
@@ -172,52 +152,23 @@
           >
         </div>
       {/if}
-      {#if isCompanion(skin.id)}
-        <div class="breaks">
-          <strong>Try a reminder</strong>
-          <button
-            aria-pressed={demo === "water"}
-            onclick={() => preview("water")}
-            ><GlassWater size={17} />Water break</button
-          >
-          <button
-            aria-pressed={demo === "posture"}
-            onclick={() => preview("posture")}
-            ><PersonStanding size={17} />Posture break</button
-          >
-          {#if demo}<button onclick={() => preview()}>End preview</button>{/if}
-        </div>
-      {/if}
-    </section>
-    <h2>Sprite set</h2>
-    <div class="cards">
-      {#each flock as item}
-        <button
-          aria-pressed={skin.id === item.id}
-          style:--tint={item.color}
-          onclick={() => {
-            preview();
-            if (!isCompanion(item.id) && !(clip in animationFrames))
-              clip = "idle";
-            skin = item;
-            elapsed = 0;
-          }}
+
+      <div class="breaks">
+        <strong>Try a reminder</strong>
+        <button aria-pressed={demo === "water"} onclick={() => preview("water")}
+          ><GlassWater size={17} />Water break</button
         >
-          {#if skin.id === item.id}<i><Check size={14} strokeWidth={3} /></i
-            >{/if}
-          <div
-            class="thumb"
-            class:classic={isClassic(item.id) && item.id !== "goose"}
-          >
-            <Sprite skin={item.id} {clip} {elapsed} {flip} />
-          </div>
-          {item.name}
-        </button>
-      {/each}
-    </div>
+        <button
+          aria-pressed={demo === "posture"}
+          onclick={() => preview("posture")}
+          ><PersonStanding size={17} />Posture break</button
+        >
+        {#if demo}<button onclick={() => preview()}>End preview</button>{/if}
+      </div>
+    </section>
     <h2>Animation</h2>
-    <div class="clips" class:pixelClips={isCompanion(skin.id)}>
-      {#each isCompanion(skin.id) ? rows : clips as key}<button
+    <div class="clips">
+      {#each rows as key}<button
           aria-pressed={(current?.clip ?? clip) === key}
           onclick={() => {
             preview();
@@ -251,8 +202,7 @@
   a,
   .controls,
   button,
-  label,
-  i {
+  label {
     display: flex;
     align-items: center;
   }
@@ -355,30 +305,15 @@
     transform: translateX(-50%);
   }
   .actor {
-    height: 67%;
     aspect-ratio: 1;
-    bottom: 7%;
-  }
-  .actor.sculpt {
     height: 89%;
     bottom: 4%;
     pointer-events: none;
   }
-  .shadow.ground {
-    bottom: 9%;
-    aspect-ratio: 10;
-  }
-  .scene:has(:global(canvas[data-ready])) .actor.sculpt {
-    visibility: hidden;
-  }
-  .actor.classic {
-    height: 53%;
-    bottom: 8%;
-  }
   .shadow {
     height: 4%;
-    bottom: 10.5%;
-    aspect-ratio: 8;
+    bottom: 12%;
+    aspect-ratio: 10;
     background: #34682755;
     border-radius: 50%;
   }
@@ -439,45 +374,9 @@
     right: 7px;
     pointer-events: none;
   }
-  .cards,
   .clips {
     display: grid;
-    grid-template-columns: repeat(10, minmax(0, 1fr));
-    gap: 14px;
-  }
-  .cards button {
-    position: relative;
-    flex-direction: column;
-    padding: 8px 0 11px;
-    border-radius: 15px;
-    background: var(--tint);
-    border: 2px solid transparent;
-  }
-  .cards button:hover {
-    border-color: #9bb5ff;
-  }
-  .cards button[aria-pressed="true"] {
-    border-color: var(--blue);
-    box-shadow: 0 0 0 3px #305fe51a;
-  }
-  i {
-    position: absolute;
-    left: 5px;
-    top: 5px;
-    color: white;
-    background: var(--blue);
-    border-radius: 50%;
-    padding: 3px;
-  }
-  .thumb {
-    width: 84px;
-  }
-  .thumb.classic {
-    width: 67px;
-    margin-top: 17px;
-  }
-  .clips {
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(10, 1fr);
     gap: 10px;
   }
   .clips button {
@@ -524,15 +423,9 @@
     left: 50%;
     translate: -50% 0;
   }
-  .flat .shade {
-    bottom: 9%;
-  }
-  .shadow.ground.flat {
-    bottom: 12%;
-  }
   .shade {
     position: absolute;
-    bottom: 6%;
+    bottom: 9%;
     left: 29%;
     width: 42%;
     height: 5%;
@@ -540,13 +433,8 @@
     background: #34682755;
     z-index: -1;
   }
-  @media (min-width: 991px) {
-    .clips.pixelClips {
-      grid-template-columns: repeat(10, 1fr);
-    }
-  }
   @media (max-width: 990px) {
-    .clips.pixelClips {
+    .clips {
       grid-template-columns: repeat(5, 1fr);
     }
     .moving {
@@ -569,13 +457,8 @@
       padding: 8px;
       font-size: 13px;
     }
-    .clips.pixelClips {
+    .clips {
       grid-template-columns: repeat(3, 1fr);
-    }
-  }
-  @media (max-width: 990px) {
-    .cards {
-      grid-template-columns: repeat(5, 1fr);
     }
   }
   @media (max-width: 740px) {
@@ -600,23 +483,7 @@
     a span {
       display: none;
     }
-    .cards {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 6px;
-    }
-    .thumb {
-      width: min(68px, 15vw);
-    }
-    .thumb.classic {
-      width: min(54px, 12vw);
-      margin-top: min(14px, 3vw);
-    }
-    .cards button {
-      padding: 6px 0 7px;
-      font-size: clamp(11px, 3.2vw, 14px);
-    }
     .clips {
-      grid-template-columns: repeat(4, 1fr);
       gap: 7px;
     }
     .clips button {
@@ -649,11 +516,6 @@
       top: 10px;
       left: 10px;
       font-size: 12px;
-    }
-    i {
-      left: 1px;
-      top: 1px;
-      padding: 1px;
     }
   }
 </style>

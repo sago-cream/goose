@@ -1,4 +1,4 @@
-import { pose, defaultYaw } from "../../src/lib/goose/pixelMotion";
+import { pose, strideLength } from "../../src/lib/goose/pixelMotion";
 import type { PixelClip } from "../../src/lib/goose/types";
 
 const ink = 0x191820,
@@ -37,7 +37,7 @@ export function renderClassic(clip: PixelClip, i: number) {
       for (let k = -r; k <= r; k++) line(b + k, a - r, a + r, c);
     }
   }
-  const rear = clip === "turn" ? p.yaw / (Math.PI / 2 + defaultYaw) : 0;
+  const rear = clip === "turn" ? p.yaw : 0;
   const spread = p.spread;
   const front = Math.max(spread, -p.yaw * 0.92, p.glance - p.yaw);
   const lift = round(p.jump);
@@ -60,7 +60,9 @@ export function renderClassic(clip: PixelClip, i: number) {
   for (const side of [-1, 1]) {
     const near = side === 1;
     const step = walk ? p.step * side : -side;
-    const x = round(cx + step * (walk ? 4.1 : 4) - 1 + side * p.plant);
+    const x = round(
+      cx + step * (walk ? strideLength / 2 : 4) - 1 + side * p.plant,
+    );
     const y =
       55 -
       (near || spread > 0.6 || facingAway ? 0 : 1) -

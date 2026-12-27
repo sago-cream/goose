@@ -6,16 +6,12 @@ hosts. Both use the same Svelte sprite component and TypeScript playback code.
 ## Browser studio
 
 The default browser entry loads `Studio.svelte` on demand, including its
-fonts and icons. The studio owns the selected set, clip, speed, direction
+fonts and icons. The studio owns the selected clip, speed, direction
 and playback time. Its controls use native buttons and a select for touch
 and keyboard access. `Meadow.svelte` draws a static pixel landscape once
 on a low-resolution canvas.
 
-Pixel 3D uses `model.ts` to project the goose onto a 64 × 64 grid.
-The depth buffer determines visible surfaces and a small color palette
-shades the feathers, bill and feet. `ModelView.svelte` updates a 2D canvas
-when the active frame or viewing angle changes. The studio and the PNG
-generator share pose data from `pixelMotion.ts`.
+The studio and desktop overlay use the same Classic PNG and frame timings.
 
 ## Desktop overlay
 
@@ -24,7 +20,7 @@ Tauri configures the transparent, click-through window in
 A browser can also preview this mode with `?overlay` without native privileges.
 `GooseRenderer.svelte` measures the viewport and passes elapsed time to
 `motion.ts`. The returned position, direction, state and state timer drive
-the selected Classic or Pixel 3D sprite. A turn flips the sprite when it faces away.
+the Classic sprite. A turn flips the sprite when it faces away.
 Ambient motion is limited to idle, walk, turn and inspection.
 `reminders.ts` uses wall-clock deadlines for scheduling and animation time
 for the approach, attention, demonstration, wait, call and departure.
@@ -36,7 +32,7 @@ deadlines in local storage and receives menu events from `tray.rs`.
 `clock.ts` owns the animation frame callback and returns a cancellation
 function. It caps elapsed time on resume so a background tab cannot cause
 a large jump. `animationManifest.ts` maps clip time to a looping frame.
-`Sprite.svelte` reads the shared atlas coordinates at build time and crops
+`Sprite.svelte` uses the common 16-column grid and crops
 the selected sheet using CSS. The sprite needs no WebGL context or native
 API. The studio stops its clock while paused.
 

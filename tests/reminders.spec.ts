@@ -99,7 +99,6 @@ test("Classic uses its own grid for all poses and reminder playback", async ({
   await page.goto("/");
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
-  await button("Classic").click();
   for (const name of ["hydrate", "posture", "wait", "cheer"]) {
     await button(name).click();
     await button("Frame 16").click();
@@ -111,9 +110,7 @@ test("Classic uses its own grid for all poses and reminder playback", async ({
     /classic_spritesheet\.png/,
   );
   await button("End preview").click();
-  await button("Tuft").click();
-  await expect(button("idle")).toHaveAttribute("aria-pressed", "true");
-  await page.evaluate(() => localStorage.setItem("goose.skin", "goose"));
+  await expect(button("cheer")).toHaveAttribute("aria-pressed", "true");
   await page.goto("/?overlay");
   await expect(page.locator("span[aria-hidden]")).toHaveCSS(
     "background-image",

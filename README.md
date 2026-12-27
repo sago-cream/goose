@@ -1,23 +1,13 @@
 # Goose
 
-Goose Studio opens with Pixel 3D, a rotatable pixel-art goose. Drag the goose sideways
-or focus it and use the arrow keys to inspect it. Press Home or choose Reset
-view to return to the original angle. The Pixel 3D download contains 160 transparent
-frames rendered at the default angle. The desktop companion uses this sheet.
-The studio renders the same poses at any angle without WebGL.
-
-Classic has its own 160-frame sheet drawn directly on a 64 × 64 pixel grid.
-Choose Classic or Pixel 3D from the desktop tray to remember your preferred goose.
-Classic and its three close
-variants, Tuft, Biscuit, and Pebble, share a tall, white pixel-art silhouette.
-Play any of seven clips to compare Classic’s waddle, Pip’s hop, Ink’s high step, Fold’s rocking paper
-wings, Brick’s stomp, and Wisp’s glide side by side. Pause, step
+Goose Studio previews Classic, a pixel-art goose with ten animations and 160 frames.
+Pause, step
 through frames, change speed, mirror the preview, or download the selected
 PNG sheet. The demo starts paused when reduced motion is enabled.
 
 ## Try a reminder
 
-Select Classic or Pixel 3D and choose **Water break** or **Posture break**. The goose
+Choose **Water break** or **Posture break**. The goose
 walks over, looks up and offers a glass or demonstrates a stretch. Try
 **Done** for a happy hop, **Snooze 5 min** or **Dismiss** for a quiet exit.
 Studio shortens the wait and leaves desktop timers alone.
@@ -34,7 +24,7 @@ locally. Overdue reminders are combined on wake.
 - Tauri 2 for the transparent desktop shell.
 - Rust for native bootstrap and window configuration.
 - SvelteKit and TypeScript for the overlay surface.
-- A 64 × 64 software renderer for Pixel 3D.
+- A 64 × 64 pixel grid for Classic.
 - CSS sprite cropping and requestAnimationFrame for playback.
 - Bun for JavaScript package management and scripts.
 
@@ -85,8 +75,7 @@ The temporary Cargo target avoids stale Tauri generated permission files from ol
 
 ## Assets
 
-Pixel 3D uses a 16-column grid with one row per clip. The other nine PNGs share the coordinates in `static/assets/goose_spritesheet.json`.
-Animation clips are declared in `src/lib/goose/animationManifest.ts` and
+The Classic sheet uses a 16-column grid with one row per clip. Animation clips are declared in `src/lib/goose/pixelMotion.ts` and
 validated by `bun run sprites:check`.
 
 See `docs/ASSET_PIPELINE.md` for sprite requirements and refresh rules.

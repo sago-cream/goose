@@ -1,73 +1,27 @@
-import { Resvg } from "@resvg/resvg-js";
-import {
-  flock,
-  isClassic,
-  sheetName,
-  previewName,
-  pixelArt,
-} from "../../src/lib/goose/flock";
-import { renderClassic } from "./classic-motion";
-import { writeGrid } from "./write-grid";
-import { drawClassic } from "./classic";
-import { drawBird } from "./birds";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { PNG } from "pngjs";
-
-interface AtlasFrame {
-  frame: {
-    x: number;
-    y: number;
-    w: number;
-    h: number;
-  };
-}
-
-interface Atlas {
-  frames: Record<string, AtlasFrame>;
-  meta: {
-    image: string;
-    size: {
-      w: number;
-      h: number;
-    };
-  };
-}
-
-const atlasPath = join(
-  import.meta.dir,
-  "../../static/assets/goose_spritesheet.json",
-);
-const atlas = JSON.parse(readFileSync(atlasPath, "utf8")) as Atlas;
-const sheet = new PNG({
-  width: atlas.meta.size.w,
-  height: atlas.meta.size.h,
-  colorType: 6,
-});
-
-const assets = join(import.meta.dir, "../../static/assets");
-for (const { id } of flock) {
-  if (id === "sculpt") continue;
-  if (id === "goose") writeGrid(id, renderClassic);
-  if (isClassic(id)) {
-    sheet.data.fill(0);
-    for (const [name, { frame }] of Object.entries(atlas.frames))
-      drawClassic(id, name, sheet, frame.x, frame.y);
-    writeFileSync(
-      join(assets, id === "goose" ? atlas.meta.image : sheetName(id)),
-      PNG.sync.write(sheet),
-    );
-    continue;
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { renderClassic } from "./classic-motion";
+import { rows, columns } from "../../src/lib/goose/pixelMotion";
+const resolution = 64;
+const sheet = new PNG({ width: 128 * columns, height: 128 * rows.length });
+for (const [row, clip] of rows.entries()) {
+  for (let frame = 0; frame < columns; frame++) {
+    const pixels = renderClassic(clip, frame);
+    for (let j = 0; j < pixels.length; j++) {
+      if (!pixels[j]) continue;
+      const x = frame * 128 + (j % resolution) * 2,
+        y = row * 128 + Math.floor(j / resolution) * 2;
+      for (const dy of [0, 1])
+        for (const dx of [0, 1])
+          sheet.data.writeUInt32BE(
+            pixels[j] * 256 + 255,
+            4 * ((y + dy) * sheet.width + x + dx),
+          );
+    }
   }
-  const cells = Object.entries(atlas.frames).map(([name, { frame }]) =>
-    drawBird(id, name, frame.x, frame.y),
-  );
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${sheet.width}" height="${sheet.height}" viewBox="0 0 ${sheet.width} ${sheet.height}">
-${cells.join("\n")}
-</svg>`;
-  if (!pixelArt(id)) writeFileSync(join(assets, previewName(id)), svg);
-  const png = new Resvg(svg, { font: { loadSystemFonts: false } })
-    .render()
-    .asPng();
-  writeFileSync(join(assets, sheetName(id)), png);
 }
+writeFileSync(
+  join(import.meta.dir, "../../static/assets", "classic_spritesheet.png"),
+  PNG.sync.write(sheet),
+);

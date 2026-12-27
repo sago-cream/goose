@@ -32,15 +32,12 @@ export const timing = {
 export const rows = Object.keys(timing) as PixelClip[];
 export const columns = 16;
 export const pivot = 8;
-export const strideLength = 9.4;
-export const viewScale = 0.93;
-export const defaultYaw = 0.34;
+export const strideLength = 8.2;
 
 export function pose(clip: PixelClip, i: number) {
   const p = {
     x: 0,
     y: 0,
-    z: 0,
     yaw: 0,
     roll: 0,
     chest: 0,
@@ -53,7 +50,6 @@ export function pose(clip: PixelClip, i: number) {
     glance: 0,
     blink: false,
     jaw: 0,
-    throat: 0,
     offer: 0,
     spread: 0,
     jump: 0,
@@ -82,7 +78,6 @@ export function pose(clip: PixelClip, i: number) {
       const phase = (i % 8) / 8;
       p.step = (i < 8 ? 1 : -1) * (phase * 2 - 1);
       p.lift = (i < 8 ? 1 : -1) * Math.sin(phase * Math.PI) ** 1.35;
-      p.z = -1.5 * Math.sin(t);
       p.roll = -0.095 * Math.sin(t);
       p.y = 1.5 * Math.sin(t) ** 2;
       p.yaw = 0.085 * Math.sin(t);
@@ -97,7 +92,7 @@ export function pose(clip: PixelClip, i: number) {
         0, 0.015, 0.09, 0.23, 0.45, 0.67, 0.87, 0.98, 1, 0.96, 0.82, 0.61, 0.34,
         0.13, 0.025, 0,
       ][i];
-      p.yaw = twist * (Math.PI / 2 + defaultYaw);
+      p.yaw = twist;
       p.glance = [
         0, -0.22, -0.43, -0.4, -0.28, -0.1, 0, 0, 0, 0, 0, 0.1, 0.26, 0.32,
         0.16, 0,
@@ -158,7 +153,6 @@ export function pose(clip: PixelClip, i: number) {
       p.headY -= look * 5;
       p.headX += look * 3;
       p.pitch = -0.68 * look;
-      p.z = -reach * 1.4;
       p.blink = i === 4;
       break;
     }
@@ -216,7 +210,6 @@ export function pose(clip: PixelClip, i: number) {
       p.chest = wind * 1.7 + push * 0.54;
       p.y = push * 0.75 - wind * 1.9;
       p.x = push - wind;
-      p.throat = wind;
       p.tail = -push * 1.8 + wind;
       p.wing = 0.24 * Math.max(0, push);
       p.call = i === 6 ? 1 : i === 7 || i === 8 ? 2 : 0;

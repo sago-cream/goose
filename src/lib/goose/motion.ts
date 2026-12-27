@@ -1,4 +1,4 @@
-import { pivot, strideLength, viewScale, defaultYaw } from "./pixelMotion";
+import { pivot, strideLength } from "./pixelMotion";
 import { frameStarts, GOOSE_RENDERING } from "./animationManifest";
 import type {
   GooseDirection,
@@ -6,19 +6,11 @@ import type {
   GooseMotionSnapshot,
 } from "./types";
 
-const cycle = (clip: GooseMotionSnapshot["state"]) =>
-  frameStarts("sculpt", clip).at(-1)!;
-const turnFrames = frameStarts("sculpt", "turn");
-// Two strides per loop, with two atlas pixels per model pixel.
+const cycle = (clip: GooseMotionSnapshot["state"]) => frameStarts(clip).at(-1)!;
+const turnFrames = frameStarts("turn");
+// Two strides per loop, with two atlas pixels per sprite pixel.
 const walkSpeed =
-  (2 *
-    strideLength *
-    Math.cos(defaultYaw) *
-    viewScale *
-    2 *
-    GOOSE_RENDERING.spriteScale *
-    1000) /
-  cycle("walk");
+  (2 * strideLength * 2 * GOOSE_RENDERING.spriteScale * 1000) / cycle("walk");
 const SIDE_PADDING = 56;
 const ARRIVAL_DISTANCE = 2;
 

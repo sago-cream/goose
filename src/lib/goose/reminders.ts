@@ -1,10 +1,4 @@
-import {
-  defaultYaw,
-  pivot,
-  strideLength,
-  timing,
-  viewScale,
-} from "./pixelMotion";
+import { pivot, strideLength, timing } from "./pixelMotion";
 import type { PixelClip } from "./types";
 
 export type BreakKind = "water" | "posture";
@@ -16,7 +10,7 @@ export const prompt = {
 const duration = (clip: PixelClip) => timing[clip].reduce((a, b) => a + b);
 const tilt = timing.wait.slice(4, 12).reduce((a, b) => a + b);
 const approach = duration("walk") * 2;
-const distance = (4 * strideLength * Math.cos(defaultYaw) * viewScale) / 64;
+const distance = (4 * strideLength) / 64;
 export const turnDuration = duration("turn");
 const turnStart = timing.turn.slice(0, pivot).reduce((a, b) => a + b);
 // Retract a partly raised glass or folded wing before starting the response.
