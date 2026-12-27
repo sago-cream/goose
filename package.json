@@ -27,7 +27,7 @@
   "dependencies": {
     "@fontsource-variable/nunito": "^6.0.0",
     "@fontsource-variable/pixelify-sans": "^6.0.0",
-    "@tauri-apps/api": "^2",
+    "@tauri-apps/api": "~2.10.0",
     "@tauri-apps/plugin-opener": "^2",
     "lucide-svelte": "^1.0.1"
   },
