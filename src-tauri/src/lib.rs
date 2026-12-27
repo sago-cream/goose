@@ -4,6 +4,8 @@ mod overlay;
 mod pet_input;
 #[cfg(desktop)]
 mod tray;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+mod updates;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -12,6 +14,12 @@ pub fn run() {
         .setup(|app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            {
+                app.handle().plugin(tauri_plugin_dialog::init())?;
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
             overlay::configure_overlay_window(app)?;
             #[cfg(desktop)]
             tray::install(app)?;

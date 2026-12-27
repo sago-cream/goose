@@ -58,9 +58,12 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
     let menu = MenuBuilder::new(app)
         .text("catch", "Catch my cursor once")
         .items(&[&mute, &pause, &quiet, &play])
-        .separator()
-        .text("quit", "Quit Goose")
-        .build()?;
+        .separator();
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    let update = MenuItem::with_id(app, "update", "Check for Updates…", true, None::<&str>)?;
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    let menu = menu.item(&update);
+    let menu = menu.text("quit", "Quit Goose").build()?;
     let item = |id, label| MenuItem::with_id(app, id, label, true, None::<&str>);
     app.manage(Controls {
         menu: menu.clone(),
@@ -99,6 +102,8 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
                     "Move your cursor, then hold still",
                 );
             }
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            "update" => crate::updates::check(app.clone(), update.clone()),
             "quit" => app.exit(0),
             action => {
                 let _ = app.emit_to("overlay", "goose-action", action);
