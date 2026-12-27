@@ -37,19 +37,35 @@ export function renderClassic(clip: PixelClip, i: number) {
       for (let k = -r; k <= r; k++) line(b + k, a - r, a + r, c);
     }
   }
+  // Fill a stepped contour through the shoulder, wrist and primary tips.
+  function feather(points: number[][], color = white) {
+    const ys = points.map(([, y]) => y);
+    for (let y = Math.min(...ys); y < Math.max(...ys); y++) {
+      const edges: number[] = [];
+      points.forEach(([x1, y1], j) => {
+        const [x2, y2] = points[(j + 1) % points.length];
+        if (y < Math.min(y1, y2) || y >= Math.max(y1, y2)) return;
+        edges.push(round(x1 + ((x2 - x1) * (y + 0.5 - y1)) / (y2 - y1)));
+      });
+      edges.sort((a, b) => a - b);
+      for (let j = 0; j < edges.length; j += 2)
+        line(y, edges[j], edges[j + 1], color);
+    }
+  }
   const rear = clip === "turn" ? p.yaw : 0;
   const spread = p.spread;
   const front = Math.max(spread, -p.yaw * 0.92, p.glance - p.yaw);
   const lift = round(p.jump);
   const bob = round(p.y + p.chest * 0.48);
   const by = 31 - bob;
-  const cx = round(29 + 3 * Math.max(rear, spread) + p.x + p.roll * 8);
+  const cx = round(29 + 3 * Math.max(rear, spread, p.offer) + p.x + p.roll * 8);
   const hx = round(
     38 +
       (clip === "idle" ? p.glance * 4 : 0) +
       (p.headX - 7) +
       p.headZ * 0.7 -
-      rear * 6 +
+      rear * 6 -
+      p.offer * 6 +
       Math.min(0, p.yaw) * 2,
   );
   const hy = 12 - round(p.headY - 45 + p.y + p.pitch * 1.3);
@@ -91,7 +107,7 @@ export function renderClassic(clip: PixelClip, i: number) {
   const right = [
     11, 12, 12, 13, 13, 13, 13, 13, 13, 13, 13, 12, 12, 11, 11, 10, 9, 8, 6,
   ];
-  const square = Math.max(rear, spread);
+  const square = Math.max(rear, spread, p.offer * 0.78);
   for (let j = 0; j < left.length; j++) {
     const w = round(13 * Math.sqrt(1 - ((j - 9) / 10) ** 2));
     const a = cx + round(left[j] * (1 - square) - w * square);
@@ -127,35 +143,127 @@ export function renderClassic(clip: PixelClip, i: number) {
     for (let j = 0; j < 5; j++) line(by + 10 + j, cx - 5 + j, cx + 5 - j, grey);
     for (let j = 0; j < 4; j++) line(by + 9 + j, cx - 5 + j, cx + 5 - j);
   } else if (spread > 0.3) {
-    // Rounded primaries fan out in three steps, with a cool trailing edge.
+    // A short upper arm leads into a raised wrist. Long outer feathers
+    // unfold last, with shorter secondaries filling the trailing edge.
+    const fan = Math.max(0, (spread - 0.25) / 0.75);
+    const lift = clip === "cheer" ? Math.max(0, spread - 0.46) * 1.75 : spread;
     for (const sign of [-1, 1]) {
-      const rootX = cx + sign * 8;
-      for (let j = 0; j < 3; j++) {
-        const tx = rootX + sign * round(2 + spread * (15 - j * 2));
-        const ty = by + 5 + j * 3 - round(spread * (14 - j));
-        stroke(rootX, by + 6 + j * 3, tx, ty, grey, 2);
-        stroke(rootX, by + 5 + j * 3, tx, ty - 1, white, 2);
-        stroke(rootX, by + 6 + j * 3, tx, ty, white, 1);
-        stroke(tx - sign * 3, ty + 1, tx, ty - 1, cool);
-      }
-      stroke(
-        rootX,
-        by + 12,
-        rootX + sign * round(10 * spread),
-        by + 10 - round(spread * 8),
+      const at = (x: number, y: number) => [
+        cx + sign * round(x),
+        by + round(y),
+      ];
+      const wrist = 11 + 7 * spread;
+      const wy = 5 - 11 * lift;
+      const tip = wrist + 5 + 4 * fan;
+      const ty = wy - 6 * fan;
+      const contour = [
+        at(6, 5),
+        at(10, 3),
+        at(wrist, wy),
+        at(tip, ty),
+        at(tip - 1, ty + 4),
+        at(tip - 3, ty + 6),
+        at(tip - 1, ty + 5),
+        at(tip - 2, ty + 8),
+        at(tip - 6, ty + 11),
+        at(tip - 4, ty + 10),
+        at(wrist - 1, wy + 11),
+        at(11, 13),
+        at(6, 15),
+      ];
+      feather(
+        contour.map(([x, y]) => [x, y + 1]),
         cool,
       );
-      stroke(rootX, by + 13, rootX + sign * 3, by + 12, grey);
+      feather(contour);
+      const [wx, wy0] = at(wrist, wy + 4);
+      stroke(cx + sign * 9, by + 10, wx, wy0 + 2, cool);
+      stroke(
+        wx,
+        wy0 + 2,
+        wx + sign * round(4 * fan),
+        wy0 - round(3 * fan),
+        cool,
+      );
+      stroke(cx + sign * 7, by + 14, cx + sign * 11, by + 12, grey);
     }
+  } else if (p.offer > 0.25) {
+    // The far wing cups the vessel against the breast. The near wing
+    // crosses in front of its base, leaving the rounded wrist visible.
+    const x = cx + round(3 + 3 * p.offer),
+      y = by + 13 - round(5 * p.offer);
+    const rim = y - 11;
+    feather(
+      [
+        [cx + 6, by + 3],
+        [cx + 12, by + 4],
+        [x + 7, y - 3],
+        [x + 6, y + 2],
+        [x - 1, y + 4],
+      ],
+      cool,
+    );
+    for (let j = 0; j <= 11; j++) {
+      const a = j > 6 ? 4 : 5;
+      line(rim + j, x - a - 1, x + a + 1, ink);
+      line(
+        rim + j,
+        x - a,
+        x + a,
+        j === 0 ? white : j < 3 ? 0xb5eafa : j === 3 ? 0x67e3ff : 0x278ddd,
+      );
+      if (j > 0 && j < 9) dot(x - a + 1, rim + j, 0xd5faff);
+    }
+    line(y + 1, x - 4, x + 4, ink);
+    // Fold the primaries back toward the flank as the elbow rises.
+    const wrist = x + 3,
+      edge = y - 1;
+    const wing = [
+      [cx - 10, by + 5],
+      [cx - 7, by + 3],
+      [cx - 3, by + 4],
+      [x - 4, edge + 1],
+      [wrist - 1, edge],
+      [wrist, edge + 2],
+      [wrist - 2, edge + 5],
+      [cx, by + 15],
+      [cx - 6, by + 14],
+      [cx - 10, by + 10],
+    ];
+    feather(
+      wing.map(([x, y]) => [x, y + 1]),
+      grey,
+    );
+    feather(
+      wing.map(([x, y]) => [x, y - 1]),
+      cool,
+    );
+    feather(wing);
+    stroke(cx - 7, by + 10, cx - 4, by + 12, cool);
+    stroke(cx - 3, by + 13, cx, by + 13, cool);
   } else {
     const x = cx - 4 + round(4 * rear + 7 * p.offer),
       y = by + round(6 - 3 * p.wing - 2 * p.offer + p.roll * 8);
-    for (let k = 0; k < 8; k++) {
-      const w = [8, 8, 7, 6, 5, 4, 3, 1][k];
-      line(y + k, x - w, x + w, cool);
-      line(y + k, x + w - 1, x + w, grey);
-      if (k < 6) line(y + k, x - w + 2, x + w - 2);
-    }
+    // The leading edge stays high at the shoulder. The folded primaries
+    // point back toward the tail and overlap the flank.
+    const wing = [
+      [x - 9, y - 1],
+      [x - 4, y],
+      [x + 2, y - 2],
+      [x + 6, y - 2],
+      [x + 9, y],
+      [x + 8, y + 3],
+      [x + 4, y + 6],
+      [x - 2, y + 6],
+      [x - 6, y + 4],
+    ];
+    feather(
+      wing.map(([x, y]) => [x, y + 1]),
+      grey,
+    );
+    feather(wing);
+    stroke(x - 8, y + 1, x - 4, y + 4, cool);
+    stroke(x - 4, y + 4, x - 1, y + 5, cool);
   }
   // Preserve the square crown and tiny dot eyes of the original sprite.
   const widths = [3, 4, 5, 5, 5, 5, 5, 5, 5, 4, 3];
@@ -196,26 +304,6 @@ export function renderClassic(clip: PixelClip, i: number) {
         stroke(x, hy + 1, x + p.call + 1, hy + 1, orange);
       }
     }
-  }
-  if (p.offer > 0.3) {
-    const x = round(31 + 15 * p.offer),
-      y = by + 7 - round(5 * p.offer);
-    const h = round(11 * p.offer),
-      w = round(5 * p.offer);
-    stroke(cx - 1, by + 12, x, y + 2, grey, 2);
-    stroke(cx - 1, by + 10, x, y, white, 2);
-    for (let j = 0; j <= h; j++) {
-      const a = w - (j > h * 0.55 ? 1 : 0);
-      line(y - h + j, x - a - 1, x + a + 1, ink);
-      line(
-        y - h + j,
-        x - a,
-        x + a,
-        j === 0 ? white : j < 3 ? 0xb5eafa : j === 3 ? 0x67e3ff : 0x278ddd,
-      );
-      if (j > 0 && j < h - 1) dot(x - a + 1, y - h + j, 0xd5faff);
-    }
-    line(y + 1, x - w + 1, x + w - 1, ink);
   }
   return pixels.map(
     (color, j) =>

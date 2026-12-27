@@ -150,9 +150,9 @@ export function pose(clip: PixelClip, i: number) {
       p.offer = reach;
       p.yaw = 0.18 * reach;
       p.glance = reach * (1.38 - 0.92 * look);
-      p.headY -= look * 5;
+      p.headY -= look * 3;
       p.headX += look * 3;
-      p.pitch = -0.68 * look;
+      p.pitch = -0.55 * look;
       p.blink = i === 4;
       break;
     }
