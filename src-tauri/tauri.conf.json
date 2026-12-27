@@ -24,6 +24,7 @@
         "skipTaskbar": true,
         "shadow": false,
         "focus": false,
+        "acceptFirstMouse": true,
         "focusable": false,
         "visibleOnAllWorkspaces": true
       }
