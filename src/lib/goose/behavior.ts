@@ -77,6 +77,32 @@ export class Behavior {
   confusion = 0;
   now = 0;
   nextCall = interval();
+  frequent = false;
+  private pace = 1;
+  private callRate = 1;
+  private roam = "Walk and fly";
+  configure(p: import("./preferences").Preferences) {
+    this.roam = p.wandering;
+    const pace =
+      p.activity === "Lazy" ? 2 : p.activity === "Energetic" ? 0.55 : 1;
+    if (this.pace !== pace) {
+      this.nextChoice = this.now + 6500 * pace;
+      this.nextFlight = this.now + 35000 * pace;
+      this.pace = pace;
+    }
+    const rate =
+      p.honks === "Off"
+        ? Infinity
+        : p.honks === "Rare"
+          ? 3
+          : p.honks === "Frequent"
+            ? 0.25
+            : 1;
+    if (rate !== this.callRate) {
+      this.callRate = rate;
+      this.nextCall = this.now + interval() * rate;
+    }
+  }
   nextFlight = 35000;
   nextChoice = 6500;
   socialAfter = 0;
@@ -115,7 +141,7 @@ export class Behavior {
     this.reset();
     this.pointer = pos;
     this.direct = true;
-    a.direction = pos.x < b.width / 2 ? -1 : 1;
+    a.direction = pos.x < b.width / 2 ? 1 : -1;
     this.start(
       "flutter",
       a,
@@ -241,8 +267,15 @@ export class Behavior {
   private travel(clip: PixelClip, a: Actor, b: Bounds) {
     const up = a.y > 185;
     const sign = a.direction;
+    const carryDuration = 3 * lengths.carry;
     const distance =
-      clip === "hop" ? 52 : clip === "run" ? 96 : clip === "carry" ? 18 : 125;
+      clip === "hop"
+        ? 52
+        : clip === "run"
+          ? 96
+          : clip === "carry"
+            ? gaitSpeed(clip) * carryDuration
+            : 125;
     const dir =
       a.x + distance * sign > b.width - 39 || a.x + distance * sign < 39
         ? -sign
@@ -259,7 +292,7 @@ export class Behavior {
             : a.y;
     const duration =
       clip === "carry"
-        ? 480
+        ? carryDuration
         : clip === "run"
           ? Math.abs(toX - a.x) / gaitSpeed(clip)
           : lengths[clip];
@@ -293,9 +326,10 @@ export class Behavior {
       this.call = "chirp";
       return true;
     }
+    if (this.roam === "Stay put") return false;
     if (
       this.stage ||
-      this.near(a) > 95 + this.curiosity * 65 ||
+      this.near(a) > (this.frequent ? 150 : 95) + this.curiosity * 65 ||
       this.now - this.lastPointer > 1800
     )
       return false;
@@ -368,7 +402,7 @@ export class Behavior {
           this.misses = 0;
           this.confidence = clamp(this.confidence + 0.15);
           this.carryOrigin = mouse;
-          // A single short waddle, then stand with the bill half open.
+          // Three complete waddles, then stand with the bill half open.
           this.travel("carry", a, b);
         } else {
           this.direct = false;
@@ -387,7 +421,7 @@ export class Behavior {
       case "carry":
         this.direct = false;
         this.start("caught", a);
-        this.socialAfter = this.now + 16000;
+        this.socialAfter = this.now + (this.frequent ? 4000 : 16000);
         break;
       case "huh":
       case "honk":
@@ -464,7 +498,7 @@ export class Behavior {
       this.social(a, dt);
     if (!this.stage && a.state === "idle") {
       if (this.now >= this.nextCall) {
-        this.nextCall = this.now + interval();
+        this.nextCall = this.now + interval() * this.callRate;
         if (!quiet) {
           this.startled = true;
           this.start(
@@ -478,8 +512,13 @@ export class Behavior {
           if (this.call !== "huh" && this.call !== "honk")
             this.startled = false;
         }
-      } else if (this.now >= this.nextFlight && b.height > 265) {
-        this.nextFlight = this.now + 45000 + Math.random() * 80000;
+      } else if (
+        this.roam === "Walk and fly" &&
+        this.now >= this.nextFlight &&
+        b.height > 265
+      ) {
+        this.nextFlight =
+          this.now + (45000 + Math.random() * 80000) * this.pace;
         this.travel(
           a.y < this.home - 65
             ? "glide"
@@ -490,13 +529,15 @@ export class Behavior {
           b,
         );
       } else if (this.now >= this.nextChoice) {
-        this.nextChoice = this.now + 9000 + Math.random() * 15000;
+        this.nextChoice = this.now + (9000 + Math.random() * 15000) * this.pace;
         const roll = Math.random();
         if (this.energy < 0.2 || this.ignored >= 2) this.start("sit", a);
         else if (this.now < this.happyUntil) {
           this.start("cheer", a);
           this.happyUntil = 0;
         } else if (roll < 0.12) this.start("stare", a);
+        else if (this.roam === "Stay put")
+          this.start(roll < 0.55 ? "nod" : "preen", a);
         else if (roll < 0.24) this.forget(a, b);
         else if (roll < 0.35) this.start("hesitate", a);
         else if (roll < 0.46) this.start("oops", a);
@@ -517,7 +558,19 @@ export class Behavior {
       }
     }
     const s = this.stage;
-    if (!s) return tickGooseMotion(a, dt, { ...b, floorY: a.y });
+    if (!s) {
+      if (this.roam === "Stay put")
+        return {
+          ...a,
+          state: "idle" as const,
+          stateTimerMs: (a.stateTimerMs + dt) % lengths.idle,
+          stateDurationMs: lengths.idle,
+        };
+      const next = tickGooseMotion(a, dt, { ...b, floorY: a.y });
+      if (next.state === "idle" && next.stateTimerMs === 0)
+        next.stateDurationMs *= this.pace;
+      return next;
+    }
     const before = s.elapsed;
     // The explicit catch demo uses a shorter approach but keeps all
     // sixteen drawings and the normal cadence for landing and snapping.

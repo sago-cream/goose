@@ -28,15 +28,15 @@ Launch the desktop app with `bun run tauri dev` to run the goose above other
 windows. The native app opens directly into the transparent overlay. Use its
 menu bar or system tray icon for reminders, settings and Quit Goose.
 
-Calls occur at random intervals of 8–20 minutes of active pet time, with
-additional reactions to handling and play. Use **Mute Goose** in the desktop tray. Sound depends on webview audio permissions.
+By default, calls occur at random intervals of 8–20 minutes of active pet time, with
+additional reactions to handling and play. Use **Mute Sounds** in the desktop tray. Sound depends on webview audio permissions.
 
-On macOS and Windows, select **Catch my cursor once** in the menu bar
+On macOS and Windows, select **Cursor Play → Catch My Cursor Once** in the menu bar
 or system tray. Move into open space within 1.25 seconds and hold still.
-This lets the goose nudge the cursor for one catch. **Cursor nudges**
+This lets the goose nudge the cursor for one catch. **Allow Automatic Catches**
 controls future spontaneous catches and is off at launch. If you
 enable it in the tray, a successful catch can move the pointer slightly for
-up to 650 ms. Move the mouse, click or hold Escape to stop the nudge.
+three waddles (about 2.5 seconds). Move the mouse, click or hold Escape to stop the nudge.
 The goose never locks the cursor. To try a catch, leave the pointer still
 about 90 points in front of its bill while it watches and approaches.
 The web demo cannot move the system cursor. On macOS, the native app
@@ -51,15 +51,35 @@ Studio shortens the wait and leaves desktop timers alone.
 
 The desktop goose wanders between reminders. It prompts for water
 every 40 minutes and posture every 30 minutes. Unanswered prompts get one
-honk, then the goose leaves. Response actions appear in the tray only during a break.
-Use the tray to pause reminders, toggle local quiet hours (22:00–08:00 by default)
-or quit. Clicks outside the goose pass through to your apps. Deadlines and preferences persist
-locally. Overdue reminders are combined on wake.
+honk, then the goose leaves. Choose **Done**, **Snooze 5 min** or **Dismiss**
+in the bubble beside the goose. The same actions appear in the desktop menu
+while the prompt is visible. Only the goose and reply buttons intercept clicks.
+
+Open **Reminders** to see the next break, pause for an hour or resume early.
+Under **Settings… → Reminders**, choose each interval, snooze duration and quiet hours.
+**Try now** previews a break even in quiet hours and leaves the schedule alone.
+Presentation detection uses macOS presentation and full-screen flags or Windows notification state.
+**Personality** adjusts size, wandering, activity, calls and session-only cursor play.
+**General** controls login startup, sound level and optional update checks at launch and daily.
+Changes apply immediately. Quiet hours (22:00–08:00 local time
+by default) silence calls and reminders. Pausing only affects reminders.
+**Hide Goose** stops animation, sound, reminders and cursor play until you
+choose **Show Goose**. Missed breaks are skipped when you show the goose or
+resume reminders. Deadlines and preferences persist locally. Overdue reminders are combined on wake.
+
+## Desktop updates
+
+On macOS or Windows, choose **Check for Updates…** from the goose menu.
+Automatic checks are off by default. Choose **Install and Restart** to
+download and verify the update, or **Later** to keep your current version.
+Drag the Mac app into Applications before using the updater.
+
+The update feed becomes available with the first published release.
 
 ## Stack
 
 - Tauri 2 for the transparent desktop shell.
-- Rust for native bootstrap and window configuration.
+- Rust for window configuration, cursor input, tray controls and updates.
 - SvelteKit and TypeScript for the overlay surface.
 - A 64 × 64 pixel grid for Classic.
 - CSS sprite cropping with a timer that sleeps between overlay frames.

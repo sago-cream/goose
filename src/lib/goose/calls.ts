@@ -31,7 +31,7 @@ export class Voice {
     void this.audio?.close();
     this.audio = undefined;
   }
-  play(call: Call, speed = 1) {
+  play(call: Call, speed = 1, volume = 1) {
     if (typeof AudioContext === "undefined") return;
     try {
       this.audio ??= new AudioContext();
@@ -43,7 +43,8 @@ export class Voice {
     if (audio.state === "suspended") void audio.resume().catch(() => {});
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.close(), 1800 + delay * 1000);
-    const [base, peak, length, level] = voices[call];
+    const [base, peak, length, gainLevel] = voices[call];
+    const level = gainLevel * volume;
     for (const offset of call === "double" ? [0, 0.36 / (speed || 1)] : [0]) {
       const t = audio.currentTime + delay + offset;
       const reed = audio.createOscillator(),
