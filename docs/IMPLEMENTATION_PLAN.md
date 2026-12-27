@@ -8,7 +8,7 @@ Build a cross-platform desktop pet for macOS and Windows that lives in a transpa
 
 - Keep the app usable even when native permissions are denied.
 - Treat cursor and window interaction as opt-in features with hard kill switches.
-- Keep the overlay click-through outside the pet and an active drag.
+- Keep the overlay click-through outside the pet, reminder buttons and an active drag.
 - Keep generated asset tooling portable; no absolute local source paths.
 - Keep motion and renderer state in TypeScript until native constraints require Rust.
 
@@ -21,7 +21,7 @@ Build a cross-platform desktop pet for macOS and Windows that lives in a transpa
 - Session-only opt-in for short cursor nudges on macOS and Windows.
 - Sprite atlas validation.
 - Bun-based JavaScript tooling.
-- Split Rust bootstrap and overlay modules.
+- Settings for reminders, personality, login startup and signed update checks.
 - Scheduled hydration and posture cues with snooze, dismissal and acknowledgment.
 - Persistent deadlines, quiet hours and a tray menu for responses, pause and quit.
 
@@ -30,7 +30,6 @@ Build a cross-platform desktop pet for macOS and Windows that lives in a transpa
 ### Native System Awareness
 
 - Implement idle detection.
-- Add startup-on-login.
 - Add permission checks for macOS accessibility.
 - Display supported and unsupported capability states in UI.
 
@@ -43,7 +42,6 @@ Build a cross-platform desktop pet for macOS and Windows that lives in a transpa
 ## Backlog
 
 - Optional posture detection via webcam with explicit consent.
-- Multiple goose personalities.
 - Analytics only if strictly local and user-visible.
 
 ## Risks and Guardrails

@@ -43,5 +43,16 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDEyQjcyNzRENTAzQzRCNkQKUldSdFN6eFFUU2UzRXZYV044K3d4MU1iQ3A4T2RkRDNxUmZjdFAwOFRFeEc0OVRLeUJaeTBENmwK",
+      "endpoints": [
+        "https://github.com/sago-cream/goose/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

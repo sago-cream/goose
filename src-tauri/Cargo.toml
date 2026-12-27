@@ -22,6 +22,13 @@ tauri = { version = "2", features = ["macos-private-api", "tray-icon"] }
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tauri-plugin-autostart = "=2.5.1"
+
+[target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
+tauri-plugin-updater = "2"
+tauri-plugin-dialog = "2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 core-graphics = "0.25"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication"] }
+objc2 = "0.6"

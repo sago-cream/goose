@@ -48,16 +48,6 @@ export type PixelClip =
   | "nod"
   | "caught";
 
-export interface BootstrapState {
-  appName: string;
-  platform: string;
-  hydrationIntervalMinutes: number;
-  postureIntervalMinutes: number;
-  cursorInteractionsEnabled: boolean;
-  overlayMode: string;
-  nextMilestone: string;
-}
-
 export interface GooseMotionBounds {
   width: number;
   height: number;

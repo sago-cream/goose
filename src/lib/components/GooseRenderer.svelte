@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
+  import { Check } from "lucide-svelte";
   import { invoke, isTauri } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import {
@@ -18,11 +19,21 @@
     due,
     schedule,
     resting,
+    quietHours,
+    reminderStatus,
+    skipOverdue,
+    togglePause,
+    expirePause,
     snooze,
-    intervals,
+    configure,
     type BreakKind,
     type Response,
   } from "$lib/goose/reminders";
+  import {
+    defaults,
+    preferenceKey,
+    readPreferences,
+  } from "$lib/goose/preferences";
   import Sprite from "./Sprite.svelte";
   let {
     showcase = false,
@@ -30,8 +41,20 @@
   }: { showcase?: boolean; onhide?: () => void } = $props();
   const native = isTauri(),
     size = 128 * settings.spriteScale;
+  let prefs = $state(
+    untrack(() => (showcase ? { ...defaults } : readPreferences())),
+  );
+  const scale = $derived(
+    prefs.size === "Small" ? 0.75 : prefs.size === "Large" ? 1.5 : 1,
+  );
   const key = "goose.reminders.v1";
+  let nowForMenu = $state(Date.now());
   const plan = $state(schedule(Date.now()));
+  let hidden = $state(false);
+  let stopAnimation = () => {};
+  const status = $derived(
+    hidden ? "Goose is hidden" : reminderStatus(plan, nowForMenu),
+  );
   function restore() {
     if (showcase) return;
     try {
@@ -44,7 +67,19 @@
         typeof stored.paused === "boolean" &&
         typeof stored.quiet === "boolean"
       )
-        Object.assign(plan, stored);
+        Object.assign(plan, {
+          water: stored.water,
+          posture: stored.posture,
+          paused: stored.paused,
+          quiet: stored.quiet,
+          pauseUntil: Number.isFinite(stored.pauseUntil)
+            ? stored.pauseUntil
+            : 0,
+          enabled: {
+            water: stored.enabled?.water !== false,
+            posture: stored.enabled?.posture !== false,
+          },
+        });
     } catch {
       /* Private browsing can disable storage. */
     }
@@ -59,8 +94,11 @@
     }
   }
   function measure() {
-    const width = Math.max(innerWidth, settings.minimumViewportWidth);
-    const height = Math.max(innerHeight, settings.minimumViewportHeight);
+    const width = Math.max(innerWidth / scale, settings.minimumViewportWidth);
+    const height = Math.max(
+      innerHeight / scale,
+      settings.minimumViewportHeight,
+    );
     return {
       width,
       height,
@@ -85,6 +123,7 @@
     started = 0,
     manual = false;
   const current = $derived(kind ? cue(kind, time, reply, showcase) : undefined);
+  const pending = $derived(current?.message && !reply ? kind : null);
   const x = $derived(
     Math.max(
       size / 2,
@@ -108,11 +147,12 @@
   let lastCall = -Infinity;
   function sound(call: Call) {
     if (
+      !hidden &&
       !muted &&
-      (showcase || !resting(plan, Date.now())) &&
+      (showcase || !quietHours(plan, Date.now())) &&
       performance.now() - lastCall > 350
     ) {
-      voice.play(call);
+      voice.play(call, 1, prefs.volume / 100);
       lastCall = performance.now();
     }
   }
@@ -127,7 +167,9 @@
     }
   }
   function point(x: number, y: number) {
-    if (!drag && !kind) {
+    x /= scale;
+    y /= scale;
+    if (!hidden && !drag && !kind) {
       const near =
         brain.direct || Math.hypot(x - actor.x, y - actor.y + 38) < 230;
       const entering = near && !brain.pointer;
@@ -145,10 +187,10 @@
   let aimTimer: ReturnType<typeof setTimeout>;
   function startCatch(x: number, y: number) {
     aiming = false;
-    if (drag || kind) return;
+    if (hidden || drag || kind) return;
     notice = "";
     const next = { ...actor };
-    brain.catchAt({ x, y }, next, bounds);
+    brain.catchAt({ x: x / scale, y: y / scale }, next, bounds);
     actor = next;
     live = { clip: "flutter", elapsed: 0 };
     wake();
@@ -182,37 +224,75 @@
       ? heldPose(held)
       : (current ?? live ?? { clip: actor.state, elapsed: actor.stateTimerMs }),
   );
-  const y = $derived(actor.y);
+  const y = $derived(actor.y * scale);
   const carry = $derived(
     !drag && !kind && live?.clip === "carry"
       ? actor.direction * (brain.direct ? 2 : 1)
       : 0,
   );
-  let syncing = false;
+  let actions = $state<HTMLElement>();
+  let bubbleHeight = $state(86);
+  let viewportWidth = $state(innerWidth),
+    viewportHeight = $state(innerHeight);
+  const bubbleWidth = $derived(Math.min(250, viewportWidth - 16));
+  const bubbleX = $derived(
+    Math.max(
+      8 + bubbleWidth / 2,
+      Math.min(viewportWidth - 8 - bubbleWidth / 2, x * scale),
+    ),
+  );
+  const below = $derived(
+    y - size * scale - bubbleHeight < 34 &&
+      y + bubbleHeight + 12 <= viewportHeight - (showcase ? 62 : 0),
+  );
+  const bubbleY = $derived(
+    below ? y + 9 : Math.max(6, y - size * scale - bubbleHeight - 6),
+  );
+  function physicalRect(node: Element) {
+    const { left, top, right, bottom } = node.getBoundingClientRect();
+    return [left, top, right, bottom].map((value) => value * devicePixelRatio);
+  }
+  let syncing = false,
+    resync = false;
   async function syncTarget() {
-    if (!native || syncing || !handle) return;
+    if (!native || hidden || !handle) return;
+    if (syncing) {
+      resync = true;
+      return;
+    }
     syncing = true;
     try {
       lastSent = performance.now();
-      const rects = Array.from(handle.children, (node) => {
-        const { left, top, right, bottom } = node.getBoundingClientRect();
-        return [left, top, right, bottom].map(
-          (value) => value * devicePixelRatio,
-        );
-      });
-      await invoke("pet_target", { rects, dragging: !!drag, carry });
+      const rects = Array.from(handle.children, physicalRect);
+      const buttons = actions?.isConnected
+        ? Array.from(actions.children, physicalRect)
+        : null;
+      await invoke("pet_target", { rects, buttons, dragging: !!drag, carry });
     } finally {
       syncing = false;
+      if (resync) {
+        resync = false;
+        void syncTarget();
+      }
     }
   }
   $effect(() => {
-    if (native) {
-      void x;
-      void y;
-      void flipped;
-      void carry;
-      if (performance.now() - lastSent >= 28) void syncTarget();
+    if (!native) return;
+    void x;
+    void y;
+    void flipped;
+    void carry;
+    if (performance.now() - lastSent >= 28) void syncTarget();
+  });
+  // Register and retire the actual buttons as soon as the DOM changes.
+  $effect(() => {
+    if (!native) return;
+    if (actions) {
+      void bubbleX;
+      void bubbleY;
+      void bubbleWidth;
     }
+    void syncTarget();
   });
   function grab(event: PointerEvent) {
     if (!event.isPrimary || event.button !== 0 || drag) return;
@@ -226,8 +306,8 @@
     wake();
     drag = {
       id: event.pointerId,
-      dx: event.clientX - x,
-      dy: event.clientY - actor.y,
+      dx: event.clientX / scale - x,
+      dy: event.clientY / scale - actor.y,
       since: Date.now(),
       moved: false,
     };
@@ -239,8 +319,8 @@
       release();
       return;
     }
-    const left = event.clientX - drag.dx,
-      top = event.clientY - drag.dy;
+    const left = event.clientX / scale - drag.dx,
+      top = event.clientY / scale - drag.dy;
     if (!drag.moved && Math.hypot(left - x, top - actor.y) < 3) return;
     drag.moved = true;
     swing = Math.max(-24, Math.min(24, swing * 0.68 + (left - x) * 0.55));
@@ -301,10 +381,9 @@
     const direction = actor.x < bounds.width / 2 ? 1 : -1;
     time = direction === actor.direction ? 0 : -turnDuration;
     actor = { ...actor, direction };
-    plan[action] = started + intervals[action];
-    save();
+    if (!requested) save();
   }
-  function finish() {
+  function finish(interrupted = false) {
     const direction = current?.reverse ? -actor.direction : actor.direction;
     actor = reconcileGooseMotionBounds(
       {
@@ -317,75 +396,171 @@
       },
       bounds,
     );
-    brain.answered(reply?.action === "done", !reply);
+    if (interrupted) brain.reset();
+    else brain.answered(reply?.action === "done", !reply);
     kind = undefined;
   }
   $effect(() => {
     if (native)
       void invoke("tray_state", {
-        pending: !!kind && !reply,
-        muted,
-        paused: plan.paused,
-        quiet: plan.quiet,
+        state: {
+          pending,
+          busy: !!kind || !!drag,
+          muted,
+          paused: plan.paused,
+          snooze: plan.snoozeMinutes,
+          water: plan.enabled.water,
+          posture: plan.enabled.posture,
+          status,
+        },
       });
   });
   function action(id: string) {
     const now = Date.now();
+    nowForMenu = now;
+    if (id === "hide") {
+      hidden = true;
+      release();
+      if (kind) finish(true);
+      brain.reset();
+      brain.pointer = undefined;
+      live = undefined;
+      notice = "";
+      voice.close();
+      stopAnimation();
+      return;
+    }
+    if (id === "show") {
+      skipOverdue(plan, now);
+      hidden = false;
+      save();
+      check();
+      wake();
+      return;
+    }
     if (id === "mute") {
       toggleMute();
       return;
     }
-    if (id === "pause" || id === "quiet") {
-      if (id === "pause") {
-        plan.paused = !plan.paused;
-        notice = plan.paused ? "Reminders paused" : "Reminders resumed";
-      } else {
-        plan.quiet = !plan.quiet;
-        notice = plan.quiet
-          ? "Quiet hours on · 22:00–08:00"
-          : "Quiet hours off";
-      }
+    if (id === "pause") {
+      togglePause(plan, now);
+      notice = plan.paused ? "Reminders paused" : "Reminders resumed";
       until = now + 3000;
-      if (kind && resting(plan, now)) finish();
+      if (kind && resting(plan, now)) finish(true);
       save();
       return;
     }
     if (id === "water" || id === "posture") {
+      if (kind && manual) finish(true);
       begin(id, true);
       return;
     }
     if (
+      !pending ||
       !kind ||
-      reply ||
+      !current ||
       !(id === "done" || id === "snooze" || id === "dismiss")
     )
       return;
-    if (id === "snooze") {
+    if (id === "snooze" && !manual) {
       snooze(plan, kind, now);
       save();
     }
-    if (!current?.message) {
-      finish();
-      return;
-    }
     wake();
-    reply = { action: id, clip: current.clip, elapsed: current.elapsed };
+    reply = {
+      minutes: plan.snoozeMinutes,
+      action: id,
+      clip: current.clip,
+      elapsed: current.elapsed,
+    };
     time = 0;
   }
-  function check() {
+  let checking = false;
+  async function check() {
     const now = Date.now();
+    if (hidden) return;
+    if (expirePause(plan, now)) save();
+    if (native) nowForMenu = now;
     if (now >= until) notice = "";
     if (drag) return;
     if (kind) {
-      if (now - started > 60000 || (!manual && resting(plan, now))) finish();
+      if (!manual && resting(plan, now)) finish(true);
+      else if (now - started > 60000) finish();
       return;
     }
     if (brain.direct) return;
+    if (
+      checking ||
+      resting(plan, now) ||
+      !(
+        (plan.enabled.water && plan.water <= now) ||
+        (plan.enabled.posture && plan.posture <= now)
+      )
+    )
+      return;
+    if (native && prefs.presenting) {
+      checking = true;
+      const skip = await invoke<boolean>("presenting").catch(() => false);
+      checking = false;
+      if (hidden || drag || kind || brain.direct) return;
+      if (skip) {
+        skipOverdue(plan, now);
+        save();
+        return;
+      }
+    }
     const next = due(plan, now);
     if (next) begin(next);
   }
+  function applyPreferences() {
+    const oldScale = scale;
+    const prev = prefs.wandering;
+    prefs = readPreferences();
+    configure(plan, prefs, Date.now());
+    brain.configure(prefs);
+    if (kind && !manual && (!plan.enabled[kind] || resting(plan, Date.now())))
+      finish(true);
+    if (oldScale !== scale || prev !== prefs.wandering) {
+      brain.reset();
+      live = undefined;
+      const ratio = oldScale / scale;
+      floor = actor.y * ratio;
+      bounds = measure();
+      actor = reconcileGooseMotionBounds(
+        {
+          ...actor,
+          x: actor.x * ratio,
+          state: "idle",
+          stateTimerMs: 0,
+          targetX: actor.x * ratio,
+        },
+        bounds,
+      );
+    }
+    if (!prefs.volume) voice.close();
+    save();
+    wake();
+    void syncTarget();
+  }
+  function changed(event: StorageEvent) {
+    if (!showcase && event.key === preferenceKey) applyPreferences();
+  }
   onMount(() => {
     restore();
+    configure(plan, prefs, Date.now(), true);
+    brain.configure(prefs);
+    window.addEventListener("storage", changed);
+    const cursorMode = native
+      ? listen<number>(
+          "cursor-mode",
+          ({ payload }) => (brain.frequent = payload === 2),
+        )
+      : undefined;
+    function checkUpdates() {
+      if (native && prefs.updates) void invoke("auto_check");
+    }
+    checkUpdates();
+    const daily = native ? setInterval(checkUpdates, 86400000) : undefined;
     save();
     check();
     const events = native
@@ -427,11 +602,17 @@
       if (kind) {
         const prev = current?.clip;
         time += ms;
-        if (current?.clip === "honk" && prev !== "honk") sound("honk");
+        if (prefs.reminderSound && current?.clip === "honk" && prev !== "honk")
+          sound("honk");
         if (current?.finished) finish();
         return current?.clip === "wait" ? 75 : 34;
       }
-      actor = brain.tick(actor, ms, bounds, resting(plan, Date.now()));
+      actor = brain.tick(
+        actor,
+        ms,
+        bounds,
+        !showcase && quietHours(plan, Date.now()),
+      );
       const s = brain.stage;
       live = s ? { clip: s.clip, elapsed: s.elapsed } : undefined;
       const call = brain.takeCall();
@@ -461,8 +642,14 @@
         ),
       );
     });
-    wake = clock.wake;
+    stopAnimation = clock.stop;
+    wake = () => {
+      if (!hidden) clock.wake();
+    };
     return () => {
+      window.removeEventListener("storage", changed);
+      void cursorMode?.then((remove) => remove());
+      clearInterval(daily);
       clearTimeout(aimTimer);
       void catchCursor?.then((remove) => remove());
       clock.stop();
@@ -478,6 +665,8 @@
 </script>
 
 <svelte:window
+  bind:innerWidth={viewportWidth}
+  bind:innerHeight={viewportHeight}
   onpointermove={track}
   onpointerout={(e) => {
     if (!e.relatedTarget && !native) brain.point(undefined, actor);
@@ -488,11 +677,11 @@
 <div
   class="pet-sprite"
   data-motion={shown.clip}
-  style:width={size + "px"}
+  style:width={size * scale + "px"}
   style:transform={"translate(" +
-    x +
+    x * scale +
     "px," +
-    actor.y +
+    y +
     "px) translate(-50%,-100%) rotate(" +
     swing +
     "deg)"}
@@ -514,31 +703,40 @@
     <span class="body"></span><span class="neck"></span>
   </div>
 </div>
-{#if notice || current?.message}
+{#if current?.message || notice}
   <aside
-    style:left={Math.max(110, Math.min(bounds.width - 110, x)) + "px"}
-    style:top={actor.y < size + 90 ? actor.y + "px" : actor.y - size + "px"}
-    class:below={actor.y < size + 90}
+    bind:offsetHeight={bubbleHeight}
+    style:left={bubbleX + "px"}
+    style:top={bubbleY + "px"}
+    style:width={bubbleWidth + "px"}
+    style:--tip={Math.max(
+      16,
+      Math.min(bubbleWidth - 16, x * scale - bubbleX + bubbleWidth / 2),
+    ) + "px"}
+    class:below
   >
-    {notice || current?.message}
-    {#if !notice && !reply}
-      {#if native}<small>Respond in the Goose tray menu</small>
-      {:else if !showcase}
-        <footer>
-          <button onclick={() => action("done")}>Done</button><button
-            onclick={() => action("snooze")}>Snooze 5 min</button
-          ><button onclick={() => action("dismiss")}>Dismiss</button>
-        </footer>
-      {/if}
+    <span role="status">{current?.message || notice}</span>
+    {#if pending}
+      <footer bind:this={actions}>
+        <button class="done" onclick={() => action("done")}
+          ><Check size={14} strokeWidth={2.5} />Done</button
+        >
+        <button onclick={() => action("snooze")}
+          >Snooze {plan.snoozeMinutes} min</button
+        >
+        <button class="skip" onclick={() => action("dismiss")}>Dismiss</button>
+      </footer>
     {/if}
   </aside>
 {/if}
 
 {#if showcase}
   <nav aria-label="Pet tray">
-    {#if current?.message && !reply}
+    {#if pending}
       <button onclick={() => action("done")}>Done</button>
-      <button onclick={() => action("snooze")}>Snooze 5 min</button>
+      <button onclick={() => action("snooze")}
+        >Snooze {plan.snoozeMinutes} min</button
+      >
       <button onclick={() => action("dismiss")}>Dismiss</button>
     {:else if kind}
       <strong role="status"
@@ -643,9 +841,7 @@
   .neck {
     inset: 8% 24% 55% 44%;
   }
-  aside.below {
-    transform: translateX(-50%);
-  }
+
   .pet-sprite {
     transform-origin: 50% 33%;
   }
@@ -658,27 +854,73 @@
     pointer-events: none;
   }
   aside {
-    transform: translate(-50%, -100%);
+    box-sizing: border-box;
+    transform: translateX(-50%);
     background: white;
-    box-shadow: 0 2px 9px #19244a30;
-    color: #223352;
-    font: 600 14px system-ui;
-    border-radius: 14px;
-    padding: 10px;
+    box-shadow:
+      0 3px 14px #19244a24,
+      0 0 0 1px #2036591f;
+    color: #1e2a42;
+    font: 600 14px/1.35 system-ui;
+    border-radius: 15px;
+    padding: 11px 8px 9px;
     text-align: center;
-    width: 196px;
+    text-wrap: balance;
   }
-  small {
-    display: block;
-    color: #54617a;
-    margin-top: 4px;
+  aside::after {
+    content: "";
+    position: absolute;
+    left: var(--tip);
+    bottom: -6px;
+    width: 12px;
+    height: 12px;
+    background: white;
+    transform: translateX(-50%) rotate(45deg);
+    border-radius: 0 0 3px;
+    box-shadow: 1px 1px 0 #2036591f;
+  }
+  aside.below::after {
+    top: -6px;
+    transform: translateX(-50%) rotate(225deg);
   }
   footer {
-    pointer-events: auto;
     display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 9px;
+  }
+  footer button {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
     justify-content: center;
     gap: 3px;
-    margin-top: 7px;
+    padding: 0 6px;
+    height: 30px;
+    white-space: nowrap;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+  footer .done {
+    background: #2856d8;
+    color: white;
+  }
+  footer .skip {
+    background: transparent;
+    color: #536179;
+  }
+  footer button:hover {
+    background: #dee7ff;
+    color: #172f85;
+  }
+  footer .done:hover {
+    background: #183eac;
+    color: white;
+  }
+  footer button:active {
+    transform: translateY(1px);
   }
   button {
     font: 600 12px system-ui;

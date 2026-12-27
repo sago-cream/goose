@@ -206,7 +206,9 @@ test("test catch flies to the pointer, holds briefly and releases on movement", 
   await expect(goose).toHaveAttribute("data-motion", "flutter");
   await page.clock.runFor(1750);
   await expect(goose).toHaveAttribute("data-motion", "carry");
-  await page.clock.runFor(600);
+  await page.clock.runFor(1900);
+  await expect(goose).toHaveAttribute("data-motion", "carry");
+  await page.clock.runFor(750);
   await expect(goose).toHaveAttribute("data-motion", "caught");
   await page.mouse.move(560, 300);
   await page.clock.runFor(100);

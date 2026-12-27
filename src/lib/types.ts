@@ -1,7 +1,6 @@
 export type ReminderKind = "hydration" | "posture";
 
 export type {
-  BootstrapState,
   GooseAnimationKey,
   GooseDirection,
   GooseMotionBounds,
