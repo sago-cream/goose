@@ -13,7 +13,8 @@
     "sprites:rebuild": "bun run tools/sprites/rebuild-goose-atlas.ts",
     "sprites:check": "bun run tools/sprites/check-sprites.ts",
     "prepare": "husky",
-    "release": "release-it --config release-it.config.cjs",
+    "release:prepare": "release-it --ci --config release-it.config.cjs",
+    "release": "node tools/publish.mjs",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "tauri": "tauri"

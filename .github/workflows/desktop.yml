@@ -26,6 +26,8 @@ jobs:
       - name: Validate version and release source
         run: |
           node tools/ci/version.mjs
+          node --check tools/publish.mjs
+          node --test tools/homebrew.test.mjs
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             git merge-base --is-ancestor HEAD origin/main
           fi
