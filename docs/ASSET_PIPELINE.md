@@ -6,7 +6,7 @@ Classic plays `classic-runtime.png` and exports `classic_spritesheet.png`. Run `
 regenerate the stepped contours from `tools/sprites/classic-motion.ts`.
 The original `goose_spritesheet.png` remains available for existing atlas users.
 
-The Classic sheet has 16 columns and 43 rows in the order defined by `timing`.
+The Classic sheet has 16 columns and 51 rows in the order defined by `timing`.
 Each exported cell is 128 × 128 pixels,
 with every 64 × 64 model pixel expanded to a 2 × 2 block. Use
 `src/lib/goose/pixelMotion.ts` for the frame durations in milliseconds.
@@ -21,4 +21,4 @@ Run `bun run sprites:check` to compare every frame against the drawing code.
 - Do not use absolute local paths in asset tooling.
 - Keep `tools/sprites/reference-goose.png` as the source of truth for Classic’s style and proportions.
 - Keep sprite dimensions stable unless renderer constants and validation rules change together.
-- Regenerate `static/favicon.png` from `src-tauri/icons/icon.png` when the application icon changes.
+- Run `bun tools/sprites/icons.ts` to rebuild the desktop icons and favicon from the three SVG drawings. The macOS menu bar uses an alpha mask and the Windows tray uses a dedicated color drawing.

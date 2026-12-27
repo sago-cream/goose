@@ -22,10 +22,10 @@ A browser can also preview this mode with `?overlay` without native privileges.
 `motion.ts`. The returned position, direction, state and state timer drive
 the Classic sprite. A turn flips the sprite when it faces away.
 `behavior.ts` layers temporary actions over idle, walk, turn and inspection.
-Its per-pet memory includes energy, curiosity, mischief, affection, misses
+Its per-pet memory includes energy, curiosity, confidence, confusion, attachment, misses
 and reminder responses. Handling interrupts play and suspends reminders.
-A chase resolves into a snap and carry or a skid. Three misses trigger a
-tantrum. Height changes use viewport coordinates, without inspecting app windows.
+A chase resolves into a snap and carry or a skid. After a miss the goose looks at the last spot. After three it
+stares at the viewer. Height changes use viewport coordinates, without inspecting app windows.
 `calls.ts` synthesizes seven short calls and closes the audio context after playback.
 `reminders.ts` uses wall-clock deadlines for scheduling and animation time
 for the approach, attention, demonstration, wait, call and departure.
@@ -42,7 +42,9 @@ memory until the next flight or drag. The current reminder resumes.
 Rust samples the cursor every 88 ms at a distance and every 24 ms near
 the goose or during a drag. Only nearby movement and boundary changes go
 to the webview. The tray owns a session-only opt-in for cursor nudges.
-Each step checks input, distance, target freshness and elapsed time.
+The one-shot test samples the real pointer after a short delay. Its
+authorization expires after five seconds and is consumed on the first
+carry. Each step checks input, distance, target freshness and elapsed time.
 On macOS, `mac_cursor.rs` uses Quartz global display points for both the
 read and the warp. Moving one point relative to the live cursor avoids
 converting a webview-local destination across display scales. The app

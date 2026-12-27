@@ -1,6 +1,6 @@
 # Goose
 
-Goose Studio previews Classic, a pixel-art goose with 43 animations and 688 frames.
+Goose Studio previews Classic, a pixel-art goose with 51 animations and 816 frames.
 Pause, step through frames, change speed, mirror the preview, or download the selected
 PNG sheet. The demo starts paused when reduced motion is enabled.
 
@@ -14,7 +14,12 @@ It also hops, flutters and glides between virtual perches.
 
 Hover over its head to pet it, circle twice to make it dizzy, or linger a
 short distance ahead of its bill to invite a chase. Moving away breaks a catch.
-The pointer in the web demo is always a sprite.
+Choose **Catch** to try it directly. Move the pointer into the middle of
+the page and hold still. The goose uses your existing pointer throughout.
+
+Try **Quirks** with the pet visible. The goose can forget why it walked
+somewhere, stumble while preening, nod off on its feet or startle itself
+with a honk.
 The small tray along the bottom lets you trigger and answer reminders.
 Press Escape or choose Hide to close the preview. Its timer state lasts only
 until the preview closes.
@@ -24,10 +29,12 @@ windows. The native app opens directly into the transparent overlay. Use its
 menu bar or system tray icon for reminders, settings and Quit Goose.
 
 Calls occur at random intervals of 8–20 minutes of active pet time, with
-additional reactions to handling and play. Use **Mute / unmute calls** or
-**Honk now** in the desktop tray. Sound depends on webview audio permissions.
+additional reactions to handling and play. Use **Mute Goose** in the desktop tray. Sound depends on webview audio permissions.
 
-On macOS and Windows, **Allow brief cursor nudges** is off at launch. If you
+On macOS and Windows, select **Catch my cursor once** in the menu bar
+or system tray. Move into open space within 1.25 seconds and hold still.
+This lets the goose nudge the cursor for one catch. **Cursor nudges**
+controls future spontaneous catches and is off at launch. If you
 enable it in the tray, a successful catch can move the pointer slightly for
 up to 650 ms. Move the mouse, click or hold Escape to stop the nudge.
 The goose never locks the cursor. To try a catch, leave the pointer still
@@ -44,8 +51,8 @@ Studio shortens the wait and leaves desktop timers alone.
 
 The desktop goose wanders between reminders. It prompts for water
 every 40 minutes and posture every 30 minutes. Unanswered prompts get one
-honk, then the goose leaves. Use the tray menu to respond, request a
-break, pause reminders, toggle local quiet hours (22:00–08:00 by default)
+honk, then the goose leaves. Response actions appear in the tray only during a break.
+Use the tray to pause reminders, toggle local quiet hours (22:00–08:00 by default)
 or quit. Clicks outside the goose pass through to your apps. Deadlines and preferences persist
 locally. Overdue reminders are combined on wake.
 
