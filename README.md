@@ -30,7 +30,10 @@ additional reactions to handling and play. Use **Mute / unmute calls** or
 On macOS and Windows, **Allow brief cursor nudges** is off at launch. If you
 enable it in the tray, a successful catch can move the pointer slightly for
 up to 650 ms. Move the mouse, click or hold Escape to stop the nudge.
-The goose never locks the cursor.
+The goose never locks the cursor. To try a catch, leave the pointer still
+about 90 points in front of its bill while it watches and approaches.
+The web demo cannot move the system cursor. On macOS, the native app
+checks the resulting position and displays a short notice if the move fails.
 
 ## Try a reminder
 

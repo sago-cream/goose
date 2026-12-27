@@ -43,6 +43,13 @@ Rust samples the cursor every 88 ms at a distance and every 24 ms near
 the goose or during a drag. Only nearby movement and boundary changes go
 to the webview. The tray owns a session-only opt-in for cursor nudges.
 Each step checks input, distance, target freshness and elapsed time.
+On macOS, `mac_cursor.rs` uses Quartz global display points for both the
+read and the warp. Moving one point relative to the live cursor avoids
+converting a webview-local destination across display scales. The app
+leaves mouse association unchanged and checks the result after each warp.
+The live round-trip test is excluded from ordinary test runs because it
+moves the system pointer.
+
 The webview refreshes stationary hit regions every 450 ms and sends
 changing geometry at most about 36 times per second during motion.
 

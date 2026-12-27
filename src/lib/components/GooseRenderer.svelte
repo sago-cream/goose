@@ -364,6 +364,12 @@
           point(px / devicePixelRatio, py / devicePixelRatio),
         )
       : undefined;
+    const cursorStatus = native
+      ? listen<string>("cursor-status", ({ payload }) => {
+          notice = payload;
+          until = Date.now() + 3000;
+        })
+      : undefined;
     const releaseCursor = native
       ? listen("pet-release", () => brain.cancelCarry())
       : undefined;
@@ -421,6 +427,7 @@
     return () => {
       clock.stop();
       voice.close();
+      void cursorStatus?.then((remove) => remove());
       void releaseCursor?.then((remove) => remove());
       void pointer?.then((remove) => remove());
       clearInterval(timer);

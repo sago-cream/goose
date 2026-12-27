@@ -3643,6 +3643,7 @@ dependencies = [
 name = "tauri-app"
 version = "0.1.0"
 dependencies = [
+ "core-graphics",
  "serde",
  "serde_json",
  "tauri",
