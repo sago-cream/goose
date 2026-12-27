@@ -65,8 +65,27 @@ jobs:
             out/*.exe
           retention-days: 7
 
-  publish:
+  windows-ui:
     needs: build
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@v7
+        with:
+          name: desktop-Windows
+          path: out
+      - name: Test Windows overlay, dragging and reminders
+        env:
+          GOOSE_RUNNER: ${{ runner.environment }}
+        run: node tools/ci/webview.mjs
+
+  publish:
+    needs: [build, windows-ui]
     runs-on: ubuntu-latest
     permissions:
       contents: write

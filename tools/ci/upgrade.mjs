@@ -208,8 +208,6 @@ if (mac) {
     $p | Select-Object Id,CPU,WorkingSet64,Responding | Format-List
     $p | Stop-Process -Force`),
   );
-  const { checkWindows } = await import("./webview.mjs");
-  await checkWindows(dest);
 }
 server.close();
 console.log(
