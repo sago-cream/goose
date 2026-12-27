@@ -1,80 +1,105 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { setTimeout as delay } from "node:timers/promises";
-import { api, compare, credentials, homebrew, repo, run } from "./homebrew.mjs";
-import "./ci/version.mjs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { compare, updateCask, notes } from "./homebrew.mjs";
 
-const [mode, ...extra] = process.argv.slice(2);
-assert.ok(
-  !extra.length &&
-    [undefined, "--verify", "--rehearse", "--resume"].includes(mode),
-  "Use release, release --verify, release --rehearse or release --resume",
-);
+const {
+  GITHUB_REPOSITORY: repo,
+  GITHUB_SHA: head,
+  RUNNER_TEMP: tmp,
+} = process.env;
+assert.equal(repo, "sago-cream/goose");
+assert.equal(process.env.GITHUB_REF, "refs/heads/main");
 const { version } = JSON.parse(readFileSync("package.json"));
-const { plugins } = JSON.parse(readFileSync("src-tauri/tauri.conf.json"));
 const tag = "v" + version;
-const git = (...args) => run("git", ...args);
-const remote = "https://github.com/" + repo + ".git";
-
-async function waitForRelease(head) {
-  const deadline = Date.now() + 90 * 60_000;
-  const path = `repos/${repo}/actions/workflows/desktop.yml/runs?event=push&head_sha=${head}`;
-  console.log("Waiting for desktop checks and publication", tag);
-  while (Date.now() < deadline) {
-    const workflow = api(path).workflow_runs.find((r) => r.head_branch === tag);
-    if (workflow?.status === "completed") {
-      assert.equal(
-        workflow.conclusion,
-        "success",
-        "Check " + workflow.html_url,
-      );
-      return;
-    }
-    await delay(30_000);
-  }
-  throw Error(
-    "Timed out. Check GitHub Actions and use bun run release --resume.",
-  );
-}
-
-if (mode === "--verify" || mode === "--rehearse") {
-  homebrew(
-    version,
-    mode === "--verify" ? null : credentials(),
-    plugins.updater.pubkey,
-    { validate: mode === "--verify", rehearse: mode === "--rehearse" },
-  );
-} else {
-  assert.equal(
-    git("status", "--porcelain"),
-    "",
-    "Release requires a clean checkout",
-  );
-  const auth = credentials();
-  const ref = "refs/tags/" + tag;
-  const remoteTag = git("ls-remote", remote, ref, ref + "^{}");
-  let head;
-  if (mode === "--resume") {
-    assert.ok(remoteTag, "No published tag to resume");
-    head = remoteTag.split("\n").at(-1).split("\t")[0];
-  } else {
-    assert.equal(git("branch", "--show-current"), "main");
-    head = git("rev-parse", "HEAD");
+const zip = `Goose-${version}.zip`;
+const gh = (...args) => execFileSync("gh", args, { encoding: "utf8" }).trim();
+const api = (path) => JSON.parse(gh("api", `repos/${repo}/${path}`));
+const latest = () => api("releases/latest");
+const files = [
+  zip,
+  "Goose.app.tar.gz",
+  "Goose.app.tar.gz.sig",
+  "Goose-universal.dmg",
+  "Goose-x64-setup.exe",
+  "Goose-x64-setup.exe.sig",
+  "latest.json",
+];
+assert.deepEqual(readdirSync("out").sort(), files.sort());
+const hashes = new Map(
+  files.map((name) => [
+    name,
+    createHash("sha256")
+      .update(readFileSync("out/" + name))
+      .digest("hex"),
+  ]),
+);
+const path = join(tmp, "tap/Casks/goose.rb");
+writeFileSync(
+  path,
+  updateCask(readFileSync(path, "utf8"), version, hashes.get(zip)),
+);
+function verifyAssets(release) {
+  assert.equal(release.tag_name, tag);
+  for (const [name, digest] of hashes) {
     assert.equal(
-      git("ls-remote", remote, "refs/heads/main").split("\t")[0],
-      head,
-      "Update main first",
+      release.assets.find((a) => a.name === name)?.digest,
+      "sha256:" + digest,
+      "Asset mismatch " + name,
     );
-    assert.ok(!remoteTag, "Tag exists. Use --resume to finish distribution.");
-    assert.ok(api("repos/" + repo).permissions.push);
-    const latest = api("repos/" + repo + "/releases/latest").tag_name;
-    assert.ok(
-      latest.startsWith("v") && compare(version, latest.slice(1)) > 0,
-      "Merge a newer version first",
-    );
-    console.log("Publishing", tag, head);
-    git("push", remote, head + ":" + ref);
   }
-  await waitForRelease(head);
-  homebrew(version, auth, plugins.updater.pubkey);
 }
+const current = latest();
+assert.match(current.tag_name, /^v/);
+if (compare(version, current.tag_name.slice(1)) > 0) {
+  // Publish only once. If a draft upload was interrupted, inspect it first.
+  assert.equal(
+    api("branches/main").commit.sha,
+    head,
+    "Refusing to publish stale main",
+  );
+  const refs = api("git/matching-refs/tags/" + tag);
+  assert.ok(
+    !refs.some((r) => r.ref === "refs/tags/" + tag),
+    "Tag already exists",
+  );
+  const body = JSON.parse(
+    gh(
+      "api",
+      `repos/${repo}/releases/generate-notes`,
+      "-f",
+      "tag_name=" + tag,
+      "-f",
+      "target_commitish=" + head,
+    ),
+  ).body;
+  const file = join(tmp, "notes.md");
+  writeFileSync(file, notes(body, version));
+  gh(
+    "release",
+    "create",
+    tag,
+    "--draft",
+    "--target",
+    head,
+    "--title",
+    "Goose " + tag,
+    "--notes-file",
+    file,
+    ...files.map((name) => "out/" + name),
+  );
+  const draft = api("releases?per_page=100").find(
+    (r) => r.draft && r.tag_name === tag,
+  );
+  assert.equal(draft?.target_commitish, head);
+  verifyAssets(draft);
+  gh("release", "edit", tag, "--draft=false", "--latest");
+}
+verifyAssets(latest());
+assert.equal(
+  api("git/ref/tags/" + tag).object.sha,
+  head,
+  "Unexpected tag commit",
+);
