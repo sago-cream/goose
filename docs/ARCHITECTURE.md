@@ -21,7 +21,12 @@ A browser can also preview this mode with `?overlay` without native privileges.
 `GooseRenderer.svelte` measures the viewport and passes elapsed time to
 `motion.ts`. The returned position, direction, state and state timer drive
 the Classic sprite. A turn flips the sprite when it faces away.
-Ambient motion is limited to idle, walk, turn and inspection.
+`behavior.ts` layers temporary actions over idle, walk, turn and inspection.
+Its per-pet memory includes energy, curiosity, mischief, affection, misses
+and reminder responses. Handling interrupts play and suspends reminders.
+A chase resolves into a snap and carry or a skid. Three misses trigger a
+tantrum. Height changes use viewport coordinates, without inspecting app windows.
+`calls.ts` synthesizes seven short calls and closes the audio context after playback.
 `reminders.ts` uses wall-clock deadlines for scheduling and animation time
 for the approach, attention, demonstration, wait, call and departure.
 The studio uses the same sequence with shorter waits. The overlay stores
@@ -32,12 +37,20 @@ their bounds in physical pixels to `pet_input.rs`, which checks the cursor
 relative to the overlay origin. The window ignores clicks outside those
 bounds unless a drag is active. If updates stop for one second the window
 returns to click-through mode. On drop the new walking height stays in
-memory and the current reminder resumes.
+memory until the next flight or drag. The current reminder resumes.
+
+Rust samples the cursor every 88 ms at a distance and every 24 ms near
+the goose or during a drag. Only nearby movement and boundary changes go
+to the webview. The tray owns a session-only opt-in for cursor nudges.
+Each step checks input, distance, target freshness and elapsed time.
+The webview refreshes stationary hit regions every 450 ms and sends
+changing geometry at most about 36 times per second during motion.
 
 ## Shared playback
 
-`clock.ts` owns the animation frame callback and returns a cancellation
-function. It caps elapsed time on resume so a background tab cannot cause
+`clock.ts` schedules Studio playback with animation frames. The pet uses
+a single timeout targeting the next frame or state boundary, with a 34 ms
+step during travel. Input wakes it early. It caps elapsed time on resume so a background tab cannot cause
 a large jump. `animationManifest.ts` maps clip time to a looping frame.
 `Sprite.svelte` uses the common 16-column grid and crops
 the selected sheet using CSS. The sprite needs no WebGL context or native

@@ -2,7 +2,7 @@
 
 ## Current Product Goal
 
-Build a cross-platform desktop pet for macOS and Windows that lives in a transparent overlay window, moves around the screen, reminds the user about hydration and posture, and later supports opt-in cursor interaction with strict guardrails.
+Build a cross-platform desktop pet for macOS and Windows that lives in a transparent overlay window, moves around the screen, reminds the user about hydration and posture, and supports opt-in cursor interaction with strict guardrails.
 
 ## Engineering Rules
 
@@ -17,7 +17,8 @@ Build a cross-platform desktop pet for macOS and Windows that lives in a transpa
 - Transparent always-on-top Tauri overlay window.
 - Drag the goose without taking keyboard focus from other windows.
 - Shared sprite renderer and browser studio.
-- Typed goose motion states.
+- Typed motion states, virtual perches, cursor play and seven calls.
+- Session-only opt-in for short cursor nudges on macOS and Windows.
 - Sprite atlas validation.
 - Bun-based JavaScript tooling.
 - Split Rust bootstrap and overlay modules.
@@ -33,13 +34,6 @@ Build a cross-platform desktop pet for macOS and Windows that lives in a transpa
 - Add permission checks for macOS accessibility.
 - Display supported and unsupported capability states in UI.
 
-### Opt-In Cursor Interaction
-
-- Add Enigo.
-- Implement small cursor nudges only.
-- Protect with cooldowns, feature flags, and work mode.
-- Never let the goose seize the user’s pointer.
-
 ### Packaging and QA
 
 - Add packaging and release automation.
@@ -49,7 +43,6 @@ Build a cross-platform desktop pet for macOS and Windows that lives in a transpa
 ## Backlog
 
 - Optional posture detection via webcam with explicit consent.
-- Audio cues.
 - Multiple goose personalities.
 - Analytics only if strictly local and user-visible.
 

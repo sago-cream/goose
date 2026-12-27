@@ -2,16 +2,16 @@
 
 ## Classic
 
-Classic uses `classic_spritesheet.png`. Run `bun run sprites:rebuild` to
+Classic plays `classic-runtime.png` and exports `classic_spritesheet.png`. Run `bun run sprites:rebuild` to
 regenerate the stepped contours from `tools/sprites/classic-motion.ts`.
 The original `goose_spritesheet.png` remains available for existing atlas users.
 
-The Classic sheet has 16 columns and ten rows in idle, walk, turn,
-inspect, honk, hydrate, alert, posture, wait and cheer order. Each cell is 128 × 128 pixels,
+The Classic sheet has 16 columns and 43 rows in the order defined by `timing`.
+Each exported cell is 128 × 128 pixels,
 with every 64 × 64 model pixel expanded to a 2 × 2 block. Use
 `src/lib/goose/pixelMotion.ts` for the frame durations in milliseconds.
 The goose offers a glass on one wing and opens both wings for a stretch.
-One short burst of accent marks indicates the silent honk.
+One short burst of accent marks indicates the honk.
 
 Run `bun run sprites:check` to compare every frame against the drawing code.
 

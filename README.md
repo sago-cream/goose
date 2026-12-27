@@ -1,15 +1,20 @@
 # Goose
 
-Goose Studio previews Classic, a pixel-art goose with ten animations and 160 frames.
-Pause, step
-through frames, change speed, mirror the preview, or download the selected
+Goose Studio previews Classic, a pixel-art goose with 43 animations and 688 frames.
+Pause, step through frames, change speed, mirror the preview, or download the selected
 PNG sheet. The demo starts paused when reduced motion is enabled.
 
 ## Show the desktop pet
 
 Choose **Show desktop pet** in the web studio to let Classic wander over this tab.
-Drag Classic by its body or neck. It pauses while held and walks at the height
-where you drop it for the rest of the session. Pending reminders resume on release.
+Select any animation to try it on the roaming goose. Drag it by its body or neck
+and hold for a few seconds. It kicks, protests and eventually hangs limp.
+Release it to land at a new height. Pending reminders resume on release.
+It also hops, flutters and glides between virtual perches.
+
+Hover over its head to pet it, circle twice to make it dizzy, or linger a
+short distance ahead of its bill to invite a chase. Moving away breaks a catch.
+The pointer in the web demo is always a sprite.
 The small tray along the bottom lets you trigger and answer reminders.
 Press Escape or choose Hide to close the preview. Its timer state lasts only
 until the preview closes.
@@ -18,6 +23,15 @@ Launch the desktop app with `bun run tauri dev` to run the goose above other
 windows. The native app opens directly into the transparent overlay. Use its
 menu bar or system tray icon for reminders, settings and Quit Goose.
 
+Calls occur at random intervals of 8–20 minutes of active pet time, with
+additional reactions to handling and play. Use **Mute / unmute calls** or
+**Honk now** in the desktop tray. Sound depends on webview audio permissions.
+
+On macOS and Windows, **Allow brief cursor nudges** is off at launch. If you
+enable it in the tray, a successful catch can move the pointer slightly for
+up to 650 ms. Move the mouse, click or hold Escape to stop the nudge.
+The goose never locks the cursor.
+
 ## Try a reminder
 
 Choose **Water break** or **Posture break**. The goose
@@ -25,9 +39,9 @@ walks over, looks up and offers a glass or demonstrates a stretch. Try
 **Done** for a happy hop, **Snooze 5 min** or **Dismiss** for a quiet exit.
 Studio shortens the wait and leaves desktop timers alone.
 
-The desktop goose wanders quietly between reminders. It prompts for water
+The desktop goose wanders between reminders. It prompts for water
 every 40 minutes and posture every 30 minutes. Unanswered prompts get one
-silent honk, then the goose leaves. Use the tray menu to respond, request a
+honk, then the goose leaves. Use the tray menu to respond, request a
 break, pause reminders, toggle local quiet hours (22:00–08:00 by default)
 or quit. Clicks outside the goose pass through to your apps. Deadlines and preferences persist
 locally. Overdue reminders are combined on wake.
@@ -38,7 +52,7 @@ locally. Overdue reminders are combined on wake.
 - Rust for native bootstrap and window configuration.
 - SvelteKit and TypeScript for the overlay surface.
 - A 64 × 64 pixel grid for Classic.
-- CSS sprite cropping and requestAnimationFrame for playback.
+- CSS sprite cropping with a timer that sleeps between overlay frames.
 - Bun for JavaScript package management and scripts.
 
 ## Repository Layout
