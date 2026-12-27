@@ -5,13 +5,13 @@
   import {
     createInitialGooseMotion,
     reconcileGooseMotionBounds,
-    tickGooseMotion,
   } from "$lib/goose/motion";
   import {
     frameStarts,
+    frameAt,
     GOOSE_RENDERING as settings,
   } from "$lib/goose/animationManifest";
-  import { startClock } from "$lib/goose/clock";
+  import { petClock } from "$lib/goose/clock";
   import {
     turnDuration,
     cue,
@@ -35,6 +35,7 @@
   function restore() {
     if (showcase) return;
     try {
+      muted = localStorage.getItem("goose.muted") === "true";
       const stored = JSON.parse(localStorage.getItem(key) ?? "null");
       if (
         stored &&
@@ -51,6 +52,7 @@
   function save() {
     if (showcase) return;
     try {
+      localStorage.setItem("goose.muted", String(muted));
       localStorage.setItem(key, JSON.stringify(plan));
     } catch {
       /* Keep this session running. */
@@ -93,7 +95,52 @@
     ),
   );
   const flipped = $derived((actor.direction === -1) !== !!current?.reverse);
-  const lifted = frameStarts("posture")[8];
+  import { Behavior, heldPose, type Call } from "$lib/goose/behavior";
+  import { Voice } from "$lib/goose/calls";
+  import type { PixelClip } from "$lib/goose/types";
+  const brain = new Behavior(),
+    voice = new Voice();
+  let live = $state.raw<{ clip: PixelClip; elapsed: number }>();
+  let held = $state(0),
+    swing = $state(0),
+    muted = $state(false);
+  let wake = () => {};
+  let lastCall = -Infinity;
+  function sound(call: Call) {
+    if (
+      !muted &&
+      (showcase || !resting(plan, Date.now())) &&
+      performance.now() - lastCall > 350
+    ) {
+      voice.play(call);
+      lastCall = performance.now();
+    }
+  }
+  function toggleMute() {
+    muted = !muted;
+    if (muted) voice.close();
+    else sound("chirp");
+    if (native) {
+      notice = muted ? "Calls muted" : "Calls on";
+      until = Date.now() + 2400;
+      save();
+    }
+  }
+  function point(x: number, y: number) {
+    if (!drag && !kind) {
+      const near = Math.hypot(x - actor.x, y - actor.y + 38) < 230;
+      const entering = near && !brain.pointer;
+      if (near || brain.pointer)
+        brain.point(near ? { x, y } : undefined, actor);
+      if (entering || (live?.clip === "carry" && !brain.stage)) wake();
+    }
+  }
+  function track(event: PointerEvent) {
+    if (!native && event.pointerType === "mouse" && !event.buttons)
+      point(event.clientX, event.clientY);
+  }
+  let lastSent = 0;
+
   let handle: HTMLDivElement;
   let drag = $state<{
     id: number;
@@ -102,26 +149,51 @@
     since: number;
     moved: boolean;
   }>();
+  const shown = $derived(
+    drag && (drag.moved || held > 140)
+      ? heldPose(held)
+      : (current ?? live ?? { clip: actor.state, elapsed: actor.stateTimerMs }),
+  );
+  const y = $derived(actor.y);
+  const carry = $derived(
+    !drag && !kind && live?.clip === "carry" ? actor.direction : 0,
+  );
   let syncing = false;
   async function syncTarget() {
     if (!native || syncing || !handle) return;
     syncing = true;
     try {
+      lastSent = performance.now();
       const rects = Array.from(handle.children, (node) => {
         const { left, top, right, bottom } = node.getBoundingClientRect();
         return [left, top, right, bottom].map(
           (value) => value * devicePixelRatio,
         );
       });
-      await invoke("pet_target", { rects, dragging: !!drag });
+      await invoke("pet_target", { rects, dragging: !!drag, carry });
     } finally {
       syncing = false;
     }
   }
+  $effect(() => {
+    if (native) {
+      void x;
+      void y;
+      void flipped;
+      void carry;
+      if (performance.now() - lastSent >= 28) void syncTarget();
+    }
+  });
   function grab(event: PointerEvent) {
     if (!event.isPrimary || event.button !== 0 || drag) return;
     event.preventDefault();
     handle.setPointerCapture(event.pointerId);
+    held = 0;
+    swing = 0;
+    brain.reset();
+    voice.close();
+    live = undefined;
+    wake();
     drag = {
       id: event.pointerId,
       dx: event.clientX - x,
@@ -141,6 +213,7 @@
       top = event.clientY - drag.dy;
     if (!drag.moved && Math.hypot(left - x, top - actor.y) < 3) return;
     drag.moved = true;
+    swing = Math.max(-24, Math.min(24, swing * 0.68 + (left - x) * 0.55));
     floor = Math.max(size, Math.min(bounds.height - (showcase ? 58 : 0), top));
     bounds = measure();
     // Subtract the reminder's approach distance so resuming never adds it twice.
@@ -154,7 +227,8 @@
     drag = undefined;
     if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id);
     if (kind) started += Date.now() - since;
-    else if (moved)
+    else if (moved || held > 200) {
+      brain.drop(actor, held);
       actor = {
         ...actor,
         state: "idle",
@@ -163,14 +237,32 @@
         stateTimerMs: 0,
         stateDurationMs: 2400,
       };
+    }
+    swing = 0;
+    wake();
     void syncTarget();
+  }
+  export function tryMove(clip: PixelClip) {
+    if (!showcase || drag || kind) return;
+    const next = { ...actor };
+    brain.preview(clip, next, bounds);
+    const sample = brain.takeCall();
+    if (sample) sound(sample);
+    actor = next;
+    live = { clip, elapsed: 0 };
+    wake();
   }
   function resize() {
     bounds = measure();
     actor = reconcileGooseMotionBounds(actor, bounds);
   }
   function begin(action: BreakKind, requested = false) {
-    if (kind) return;
+    if (kind || drag) return;
+    brain.reset();
+    live = undefined;
+    floor = actor.y;
+    bounds = measure();
+    wake();
     started = Date.now();
     manual = requested;
     notice = "";
@@ -195,10 +287,22 @@
       },
       bounds,
     );
+    brain.answered(reply?.action === "done", !reply);
     kind = undefined;
   }
   function action(id: string) {
     const now = Date.now();
+    if (id === "mute") {
+      toggleMute();
+      return;
+    }
+    if (id === "call") {
+      if (!kind && !drag) {
+        brain.preview("honk", actor, bounds);
+        wake();
+      }
+      return;
+    }
     if (id === "pause" || id === "quiet") {
       if (id === "pause") {
         plan.paused = !plan.paused;
@@ -232,6 +336,7 @@
       finish();
       return;
     }
+    wake();
     reply = { action: id, clip: current.clip, elapsed: current.elapsed };
     time = 0;
   }
@@ -253,18 +358,71 @@
     const events = native
       ? listen<string>("goose-action", (event) => action(event.payload))
       : undefined;
-    const timer = setInterval(check, 1000);
-    const hitTimer = native ? setInterval(syncTarget, 50) : undefined;
-    const stop = startClock((ms) => {
-      if (drag) return;
-      if (!kind) actor = tickGooseMotion(actor, ms, bounds);
-      else {
-        time += ms;
-        if (current?.finished) finish();
+    const timer = showcase ? undefined : setInterval(check, 1000);
+    const pointer = native
+      ? listen<[number, number]>("pet-pointer", ({ payload: [px, py] }) =>
+          point(px / devicePixelRatio, py / devicePixelRatio),
+        )
+      : undefined;
+    const releaseCursor = native
+      ? listen("pet-release", () => brain.cancelCarry())
+      : undefined;
+    const hitTimer = native
+      ? setInterval(() => {
+          if (performance.now() - lastSent > 350) void syncTarget();
+        }, 450)
+      : undefined;
+    const clock = petClock((ms) => {
+      if (drag) {
+        const prior = held;
+        held = Date.now() - drag.since;
+        if (prior < 2000 && held >= 2000) sound("angry");
+        swing *= 0.78;
+        return held > 4000 && Math.abs(swing) < 0.2 ? 115 : 36;
       }
+      if (kind) {
+        const prev = current?.clip;
+        time += ms;
+        if (current?.clip === "honk" && prev !== "honk") sound("honk");
+        if (current?.finished) finish();
+        return current?.clip === "wait" ? 75 : 34;
+      }
+      actor = brain.tick(actor, ms, bounds, resting(plan, Date.now()));
+      const s = brain.stage;
+      live = s ? { clip: s.clip, elapsed: s.elapsed } : undefined;
+      const call = brain.takeCall();
+      if (call) sound(call);
+      floor = actor.y;
+      if (
+        (!s && actor.state === "walk") ||
+        (s &&
+          (s.x !== s.toX ||
+            s.y !== s.toY ||
+            ["stalk", "follow", "chase"].includes(s.clip)))
+      )
+        return 34;
+      const clip = s?.clip ?? actor.state,
+        elapsed = s?.elapsed ?? actor.stateTimerMs;
+      const starts = frameStarts(clip);
+      const remaining =
+        starts[frameAt(starts, elapsed) + 1] - (elapsed % starts.at(-1)!);
+      return Math.max(
+        20,
+        Math.min(
+          450,
+          remaining,
+          s
+            ? s.duration - s.elapsed
+            : actor.stateDurationMs - actor.stateTimerMs,
+        ),
+      );
     });
+    wake = clock.wake;
     return () => {
-      stop();
+      clock.stop();
+      voice.close();
+      void releaseCursor?.then((remove) => remove());
+      void pointer?.then((remove) => remove());
       clearInterval(timer);
       clearInterval(hitTimer);
       void events?.then((remove) => remove());
@@ -272,24 +430,27 @@
   });
 </script>
 
-<svelte:window onresize={resize} onblur={() => release()} />
+<svelte:window
+  onpointermove={track}
+  onpointerout={(e) => {
+    if (!e.relatedTarget && !native) brain.point(undefined, actor);
+  }}
+  onresize={resize}
+  onblur={() => release()}
+/>
 <div
   class="pet-sprite"
-  data-motion={current?.clip ?? actor.state}
+  data-motion={shown.clip}
   style:width={size + "px"}
   style:transform={"translate(" +
     x +
     "px," +
     actor.y +
-    "px) translate(-50%,-100%)"}
+    "px) translate(-50%,-100%) rotate(" +
+    swing +
+    "deg)"}
 >
-  <Sprite
-    clip={drag?.moved && !kind ? "posture" : (current?.clip ?? actor.state)}
-    elapsed={drag?.moved && !kind
-      ? lifted
-      : (current?.elapsed ?? actor.stateTimerMs)}
-    flip={flipped}
-  />
+  <Sprite clip={shown.clip} elapsed={shown.elapsed} flip={flipped} />
   <div
     class="handle"
     role="group"
@@ -344,6 +505,10 @@
       <button onclick={() => action("water")}>Water break</button>
       <button onclick={() => action("posture")}>Posture break</button>
     {/if}
+    <button
+      aria-label={muted ? "Unmute calls" : "Mute calls"}
+      onclick={toggleMute}>{muted ? "Off" : "♪"}</button
+    >
     <button aria-label="Close pet preview" onclick={onhide}>Hide</button>
   </nav>
 {/if}
@@ -419,6 +584,9 @@
   }
   aside.below {
     transform: translateX(-50%);
+  }
+  .pet-sprite {
+    transform-origin: 50% 33%;
   }
   .pet-sprite,
   aside {

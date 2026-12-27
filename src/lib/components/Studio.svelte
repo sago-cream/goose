@@ -20,7 +20,50 @@
     type Reply,
     type Response,
   } from "$lib/goose/reminders";
-  import { rows } from "$lib/goose/pixelMotion";
+  import { isCall } from "$lib/goose/behavior";
+  import { Voice } from "$lib/goose/calls";
+  import { onDestroy } from "svelte";
+  const voice = new Voice();
+  onDestroy(() => voice.close());
+  const groups = {
+    Everyday: [
+      "idle",
+      "walk",
+      "turn",
+      "inspect",
+      "run",
+      "preen",
+      "sit",
+      "sleep",
+      "wake",
+    ],
+    Explore: ["hop", "flutter", "glide", "perch", "peek"],
+    Cursor: [
+      "watch",
+      "follow",
+      "stalk",
+      "chase",
+      "snap",
+      "carry",
+      "skid",
+      "dizzy",
+      "pet",
+      "tantrum",
+    ],
+    Handling: [
+      "pickup",
+      "kick",
+      "struggle",
+      "dangle",
+      "land",
+      "shake",
+      "glare",
+    ],
+    Calls: ["chirp", "honk", "double", "long", "angry", "muffled", "sleepy"],
+    Reminders: ["alert", "hydrate", "posture", "wait", "cheer"],
+  } satisfies Record<string, PixelClip[]>;
+  let roaming: GooseRenderer | undefined = $state();
+
   import type { PixelClip } from "$lib/goose/types";
   import { startClock } from "$lib/goose/clock";
   import Meadow from "./Meadow.svelte";
@@ -30,6 +73,10 @@
   function togglePet() {
     preview();
     pet = !pet;
+    if (pet) {
+      playing = false;
+      voice.close();
+    }
   }
   let demo = $state<BreakKind>();
   let reply = $state<Response>();
@@ -172,8 +219,9 @@
 
       {#if pet}
         <div class="explain">
-          Drag the goose to move it around this tab. In the desktop app it walks
-          over your other windows. Use the tray to try a break or respond.
+          Drag and hold for a protest. Hover over its head to pet it, circle it
+          to make it dizzy, or click a move below to try it on the roaming
+          goose.
         </div>
       {:else}
         <div class="breaks">
@@ -193,18 +241,31 @@
       {/if}
     </section>
     <h2>Animation</h2>
-    <div class="clips">
-      {#each rows as key}<button
-          aria-pressed={(current?.clip ?? clip) === key}
-          onclick={() => {
-            preview();
-            clip = key;
-            elapsed = 0;
-          }}>{key}</button
-        >{/each}
+    <div class="library">
+      {#each Object.entries(groups) as [name, clips]}
+        <div class="collection">
+          <h3>{name}</h3>
+          <div class="clips">
+            {#each clips as key}<button
+                aria-pressed={(current?.clip ?? clip) === key}
+                onclick={() => {
+                  preview();
+                  if (pet) roaming?.tryMove(key);
+                  else if (isCall(key)) voice.play(key, playing ? speed : 0);
+                  clip = key;
+                  elapsed = 0;
+                }}>{key}</button
+              >{/each}
+          </div>
+        </div>
+      {/each}
     </div>
   </div>
-  {#if pet}<GooseRenderer showcase onhide={() => (pet = false)} />{/if}
+  {#if pet}<GooseRenderer
+      bind:this={roaming}
+      showcase
+      onhide={() => (pet = false)}
+    />{/if}
 </main>
 
 <style>
@@ -422,13 +483,34 @@
     right: 7px;
     pointer-events: none;
   }
-  .clips {
+  .library {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 4px 16px;
+  }
+  .collection {
     display: grid;
-    grid-template-columns: repeat(10, 1fr);
-    gap: 10px;
+    grid-template-columns: 105px 1fr;
+    align-items: baseline;
+    padding: 10px 0;
+  }
+  .collection + .collection {
+    border-top: 1px solid #edf0f7;
+  }
+  h3 {
+    font-size: 14px;
+    color: #53657c;
+    margin: 0;
+  }
+  .clips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
   .clips button {
-    padding: 11px 0;
+    padding: 7px 11px;
+    font-size: 14px;
     text-transform: capitalize;
     border: 1px solid var(--border);
   }
@@ -482,9 +564,6 @@
     z-index: -1;
   }
   @media (max-width: 990px) {
-    .clips {
-      grid-template-columns: repeat(5, 1fr);
-    }
     .moving {
       width: min(52%, 220px);
     }
@@ -505,8 +584,17 @@
       padding: 8px;
       font-size: 13px;
     }
-    .clips {
-      grid-template-columns: repeat(3, 1fr);
+    .collection {
+      display: block;
+    }
+    h3 {
+      margin-bottom: 6px;
+    }
+    .library {
+      padding: 0 10px;
+    }
+    .clips button {
+      padding: 6px 9px;
     }
   }
   @media (max-width: 740px) {

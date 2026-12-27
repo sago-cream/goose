@@ -8,11 +8,15 @@ export const GOOSE_RENDERING = {
   floorOffset: 120,
 } as const;
 
+const offsets = new Map<PixelClip, number[]>();
 export function frameStarts(clip: PixelClip) {
+  const cached = offsets.get(clip);
+  if (cached) return cached;
   const starts = [0];
   const durations = timing[clip];
   for (const duration of durations)
     starts.push(starts[starts.length - 1] + duration);
+  offsets.set(clip, starts);
   return starts;
 }
 

@@ -1,15 +1,59 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{Manager, WebviewWindow, WindowEvent};
+use tauri::{Emitter, Manager, PhysicalPosition, WebviewWindow, WindowEvent};
+
+// Cursor play is session-only. Only the native tray can grant it.
+#[derive(Default)]
+pub struct CursorPlay(pub AtomicBool);
+#[cfg(target_os = "macos")]
+fn stop_requested() -> bool {
+    #[link(name = "CoreGraphics", kind = "framework")]
+    extern "C" {
+        fn CGEventSourceKeyState(state: i32, key: u16) -> bool;
+        fn CGEventSourceButtonState(state: i32, button: u32) -> bool;
+    }
+    // Combined session state, Escape and mouse buttons only while carrying.
+    unsafe { CGEventSourceKeyState(0, 53) || (0..3).any(|b| CGEventSourceButtonState(0, b)) }
+}
+#[cfg(target_os = "windows")]
+fn stop_requested() -> bool {
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetAsyncKeyState(key: i32) -> i16;
+    }
+    [27, 1, 2, 4]
+        .iter()
+        .any(|key| unsafe { GetAsyncKeyState(*key) < 0 })
+}
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn stop_requested() -> bool {
+    true
+}
 
 #[derive(Clone, Copy)]
 struct Target {
     rects: [[f64; 4]; 2],
     dragging: bool,
     updated: Instant,
+    carry: i8,
+}
+
+fn poll_delay(near: bool, active: bool) -> Duration {
+    Duration::from_millis(if near || active { 24 } else { 88 })
 }
 
 impl Target {
+    fn can_nudge(&self, elapsed: Duration, moved: bool, dx: f64, dy: f64) -> bool {
+        !moved
+            && !self.dragging
+            && self.carry != 0
+            && self.updated.elapsed() <= Duration::from_millis(160)
+            && elapsed <= Duration::from_millis(650)
+            && dx.abs() <= 68.
+            && dy.abs() <= 60.
+    }
+
     fn accepts(&self, x: f64, y: f64) -> bool {
         self.updated.elapsed() < Duration::from_secs(1)
             && (self.dragging
@@ -23,11 +67,17 @@ impl Target {
 pub struct PetInput(Arc<Mutex<Option<Target>>>);
 
 #[tauri::command]
-pub fn pet_target(state: tauri::State<'_, PetInput>, rects: [[f64; 4]; 2], dragging: bool) {
+pub fn pet_target(
+    state: tauri::State<'_, PetInput>,
+    rects: [[f64; 4]; 2],
+    dragging: bool,
+    carry: i8,
+) {
     *state.0.lock().unwrap() = Some(Target {
         rects,
         dragging,
         updated: Instant::now(),
+        carry,
     });
 }
 
@@ -44,11 +94,17 @@ pub fn install(window: &WebviewWindow) -> tauri::Result<()> {
             *moved.lock().unwrap() = *position;
         }
     });
+    window.manage(CursorPlay::default());
     let window = window.clone();
     std::thread::spawn(move || {
         let mut active = false;
+        let mut previous = None;
+        let mut near = false;
+        let mut carrying = false;
+        let mut stopped = false;
+        let mut carry_start = Instant::now();
         loop {
-            std::thread::sleep(Duration::from_millis(20));
+            std::thread::sleep(poll_delay(near, active));
             let target = *state.0.lock().unwrap();
             let Some(target) = target else { continue };
             let Ok(cursor) = window.cursor_position() else {
@@ -56,7 +112,54 @@ pub fn install(window: &WebviewWindow) -> tauri::Result<()> {
                 break;
             };
             let pos = *origin.lock().unwrap();
-            let hit = target.accepts(cursor.x - pos.x as f64, cursor.y - pos.y as f64);
+            let mut x = cursor.x - pos.x as f64;
+            let y = cursor.y - pos.y as f64;
+            let [left, top, right, bottom] = target.rects[0];
+            let pixel = ((right - left) / 40.7).clamp(1., 4.);
+            let cx = (left + right) * 0.5;
+            let cy = (top + bottom) * 0.5;
+            let close = (x - cx).hypot(y - cy) < pixel * 235.;
+            let moved = previous
+                .is_some_and(|(px, py): (f64, f64)| (px - x).abs() > 0.51 || (py - y).abs() > 0.51);
+            if target.carry == 0 {
+                carrying = false;
+                stopped = false;
+            }
+            let enabled = window.state::<CursorPlay>().0.load(Ordering::Relaxed);
+            if target.carry != 0 && enabled && !stopped {
+                if !carrying {
+                    carry_start = Instant::now();
+                }
+                // Never constrain or restore the pointer. Bail out on the first
+                // external movement or input, stale geometry or a missed catch.
+                let step = target.carry.signum() as f64 * pixel;
+                if !target.can_nudge(
+                    carry_start.elapsed(),
+                    moved,
+                    (x - cx) / pixel,
+                    (y - cy) / pixel,
+                ) || stop_requested()
+                    || window
+                        .set_cursor_position(PhysicalPosition::new(x + step, y))
+                        .is_err()
+                {
+                    stopped = true;
+                    let _ = window.emit("pet-release", ());
+                } else {
+                    carrying = true;
+                    x += step;
+                }
+            }
+            if (close || near)
+                && (moved || near != close)
+                && !target.dragging
+                && (!carrying || stopped)
+            {
+                let _ = window.emit("pet-pointer", [x, y]);
+            }
+            previous = Some((x, y));
+            near = close;
+            let hit = target.accepts(x, y);
             if active != hit && window.set_ignore_cursor_events(!hit).is_ok() {
                 active = hit;
             }
@@ -69,11 +172,30 @@ pub fn install(window: &WebviewWindow) -> tauri::Result<()> {
 mod tests {
     use super::*;
     #[test]
+    fn background_polling_and_carry_limits() {
+        assert!(poll_delay(false, false) >= Duration::from_millis(80));
+        assert!(poll_delay(true, false) <= Duration::from_millis(25));
+        let mut pet = Target {
+            rects: [[0.; 4]; 2],
+            dragging: false,
+            updated: Instant::now(),
+            carry: 1,
+        };
+        let zero = Duration::ZERO;
+        assert!(pet.can_nudge(zero, false, 30., 0.));
+        assert!(!pet.can_nudge(zero, true, 30., 0.));
+        assert!(!pet.can_nudge(zero, false, 100., 0.));
+        assert!(!pet.can_nudge(Duration::from_millis(651), false, 30., 0.));
+        pet.updated -= Duration::from_millis(200);
+        assert!(!pet.can_nudge(zero, false, 30., 0.));
+    }
+    #[test]
     fn only_the_pet_or_a_live_drag_accepts_clicks() {
         let mut pet = Target {
             rects: [[100., 100., 135., 145.], [80., 145., 160., 180.]],
             dragging: false,
             updated: Instant::now(),
+            carry: 0,
         };
         assert!(pet.accepts(110., 115.));
         assert!(pet.accepts(82., 159.));
