@@ -25,7 +25,11 @@ A browser can also preview this mode with `?overlay` without native privileges.
 `GooseRenderer.svelte` measures the viewport and passes elapsed time to
 `motion.ts`. The returned position, direction, state and state timer drive
 the exported Pixel 3D sprite. A turn flips the sprite when it faces away.
-Inspection, honking and drinking run for one full cycle each. Window behavior stays in Rust.
+Ambient motion is limited to idle, walk, turn and inspection.
+`reminders.ts` uses wall-clock deadlines for scheduling and animation time
+for the approach, attention, demonstration, wait, call and departure.
+The studio uses the same sequence with shorter waits. The overlay stores
+deadlines in local storage and receives menu events from `tray.rs`.
 
 ## Shared playback
 

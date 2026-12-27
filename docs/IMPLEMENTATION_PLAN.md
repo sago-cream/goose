@@ -21,24 +21,8 @@ Build a cross-platform desktop pet for macOS and Windows that lives in a transpa
 - Sprite atlas validation.
 - Bun-based JavaScript tooling.
 - Split Rust bootstrap and overlay modules.
-
-## Next Milestone: Reminders and Controls
-
-Goal: ship useful hydration and posture reminders before any disruptive interaction.
-
-Tasks:
-
-- Add reminder state types and timer rules.
-- Add snooze and dismiss behavior.
-- Trigger native notifications and in-overlay alert animation.
-- Add tray controls for pause, mute, and quit.
-- Persist reminder settings locally.
-
-Definition of done:
-
-- Reminder cadence survives app restart.
-- Reminder prompts do not spam after sleep or wake.
-- Users can pause or quit from a native control surface.
+- Scheduled hydration and posture cues with snooze, dismissal and acknowledgment.
+- Persistent deadlines, quiet hours and a tray menu for responses, pause and quit.
 
 ## Later Milestones
 

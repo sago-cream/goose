@@ -20,7 +20,7 @@ pub fn get_bootstrap_state() -> BootstrapState {
         hydration_interval_minutes: 40,
         posture_interval_minutes: 30,
         cursor_interactions_enabled: false,
-        overlay_mode: "actor-preview",
-        next_milestone: "Reminder scheduler and tray controls",
+        overlay_mode: "reminders",
+        next_milestone: "Custom reminder intervals",
     }
 }

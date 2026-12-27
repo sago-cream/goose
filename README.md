@@ -2,7 +2,7 @@
 
 Goose Studio opens with Pixel 3D, a rotatable pixel-art goose. Drag the goose sideways
 or focus it and use the arrow keys to inspect it. Press Home or choose Reset
-view to return to the original angle. The Pixel 3D download contains 112 transparent
+view to return to the original angle. The Pixel 3D download contains 160 transparent
 frames rendered at the default angle. The desktop companion uses this sheet.
 The studio renders the same poses at any angle without WebGL.
 
@@ -13,12 +13,19 @@ wings, Brick’s stomp, and Wisp’s glide side by side. Pause, step
 through frames, change speed, mirror the preview, or download the selected
 PNG sheet. The demo starts paused when reduced motion is enabled.
 
-## Status
+## Try a reminder
 
-Goose currently supports a transparent, click-through desktop overlay,
-bounded ambient movement, and sprite-based idle, walk, inspect, honk, and
-hydration animations. Reminder timing, controls, and persistence are still in
-development.
+Select Pixel 3D and choose **Water break** or **Posture break**. The goose
+walks over, looks up and offers a glass or demonstrates a stretch. Try
+**Done** for a happy hop, **Snooze 5 min** or **Dismiss** for a quiet exit.
+Studio shortens the wait and leaves desktop timers alone.
+
+The desktop goose wanders quietly between reminders. It prompts for water
+every 40 minutes and posture every 30 minutes. Unanswered prompts get one
+silent honk, then the goose leaves. Use the tray menu to respond, request a
+break, pause reminders, toggle local quiet hours (22:00–08:00 by default)
+or quit. The overlay stays click-through. Deadlines and preferences persist
+locally. Overdue reminders are combined on wake.
 
 ## Stack
 

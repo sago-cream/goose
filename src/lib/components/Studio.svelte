@@ -2,6 +2,8 @@
   import "@fontsource-variable/nunito";
   import "@fontsource-variable/pixelify-sans";
   import {
+    GlassWater,
+    PersonStanding,
     Download,
     Pause,
     Play,
@@ -17,14 +19,36 @@
     frameAt,
     frameStarts,
   } from "$lib/goose/animationManifest";
-  import type { GooseAnimationKey } from "$lib/goose/types";
+  import {
+    cue,
+    type BreakKind,
+    type Reply,
+    type Response,
+  } from "$lib/goose/reminders";
+  import { rows } from "$lib/goose/pixelMotion";
+  import type { PixelClip, GooseAnimationKey } from "$lib/goose/types";
   import { startClock } from "$lib/goose/clock";
   import Meadow from "./Meadow.svelte";
   import ModelView from "./ModelView.svelte";
   import Sprite from "./Sprite.svelte";
   const clips = Object.keys(animationFrames) as GooseAnimationKey[];
   let skin = $state<(typeof flock)[number]>(flock[1]);
-  let clip = $state<GooseAnimationKey>("walk");
+  let demo = $state<BreakKind>();
+  let reply = $state<Response>();
+  let time = $state(0);
+  const current = $derived(demo ? cue(demo, time, reply, true) : undefined);
+  function preview(kind?: BreakKind) {
+    demo = kind;
+    reply = undefined;
+    time = 0;
+  }
+  function respond(action: Reply) {
+    if (current) {
+      reply = { action, clip: current.clip, elapsed: current.elapsed };
+      time = 0;
+    }
+  }
+  let clip = $state<PixelClip>("walk");
   let elapsed = $state(0),
     speed = $state(1),
     flip = $state(false);
@@ -33,6 +57,11 @@
   const count = $derived(starts.length - 1);
   const index = $derived(frameAt(starts, elapsed));
   $effect(() => {
+    if (demo)
+      return startClock((ms) => {
+        time += ms;
+        if (current?.finished) preview();
+      });
     if (playing) return startClock((ms) => (elapsed += ms * speed));
   });
   function seek(frame: number) {
@@ -52,57 +81,108 @@
     <section aria-label="Animation preview">
       <div class="scene">
         <Meadow />
-        <div class="tag">{skin.name} <span>/</span> {clip}</div>
-        <div class="shadow" class:ground={skin.id === "sculpt"}></div>
-        {#if skin.id === "sculpt"}<ModelView {elapsed} {clip} {flip} />{/if}
-        <div
-          class="actor"
-          class:classic={isClassic(skin.id)}
-          class:sculpt={skin.id === "sculpt"}
-        >
-          <Sprite skin={skin.id} {clip} {elapsed} {flip} />
-        </div>
+        {#if current}
+          <div class="tag">{demo} break <span>/</span> {current.clip}</div>
+          <div
+            class="moving"
+            style:transform={"translateX(" +
+              (current.travel - 0.51) * 100 +
+              "%)"}
+          >
+            <div class="shade"></div>
+            <Sprite
+              skin="sculpt"
+              clip={current.clip}
+              elapsed={current.elapsed}
+              flip={current.reverse}
+            />
+          </div>
+        {:else}
+          <div class="tag">{skin.name} <span>/</span> {clip}</div>
+          <div class="shadow" class:ground={skin.id === "sculpt"}></div>
+          {#if skin.id === "sculpt"}<ModelView {elapsed} {clip} {flip} />{/if}
+          <div
+            class="actor"
+            class:classic={isClassic(skin.id)}
+            class:sculpt={skin.id === "sculpt"}
+          >
+            <Sprite skin={skin.id} {clip} {elapsed} {flip} />
+          </div>
+        {/if}
       </div>
-      <div class="controls">
-        <button aria-label="Previous frame" onclick={() => seek(index - 1)}
-          ><StepBack size={19} /></button
-        >
-        <button
-          class="primary"
-          aria-label={playing ? "Pause" : "Play"}
-          onclick={() => (playing = !playing)}
-          >{#if playing}<Pause fill="currentColor" size={18} />{:else}<Play
-              fill="currentColor"
-              size={18}
-            />{/if}</button
-        >
-        <button aria-label="Next frame" onclick={() => seek(index + 1)}
-          ><StepForward size={19} /></button
-        >
-        <div class="timeline">
-          {#each starts.slice(0, -1) as _, i}
-            <button
-              aria-label={"Frame " + (i + 1)}
-              aria-pressed={i === index}
-              onclick={() => seek(i)}
-              ><span class:filled={i <= index}></span></button
+      {#if current}
+        <div class="responses">
+          <strong role="status"
+            >{current.message ||
+              (current.reverse || reply || current.clip === "turn"
+                ? "Back to wandering"
+                : "Getting your attention…")}</strong
+          >
+          {#if current.message && !reply}
+            <button class="primary" onclick={() => respond("done")}>Done</button
             >
-          {/each}
+            <button onclick={() => respond("snooze")}>Snooze 5 min</button>
+            <button onclick={() => respond("dismiss")}>Dismiss</button>
+          {/if}
         </div>
-        <output>{index + 1} / {count}</output>
-        <label
-          ><select aria-label="Playback speed" bind:value={speed}
-            >{#each [0.25, 0.5, 1, 1.5, 2] as rate}<option value={rate}
-                >{rate}×</option
-              >{/each}</select
-          ><ChevronDown size={14} /></label
-        >
-        <button
-          aria-label="Flip horizontally"
-          aria-pressed={flip}
-          onclick={() => (flip = !flip)}><FlipHorizontal2 size={20} /></button
-        >
-      </div>
+      {:else}
+        <div class="controls">
+          <button aria-label="Previous frame" onclick={() => seek(index - 1)}
+            ><StepBack size={19} /></button
+          >
+          <button
+            class="primary"
+            aria-label={playing ? "Pause" : "Play"}
+            onclick={() => (playing = !playing)}
+            >{#if playing}<Pause fill="currentColor" size={18} />{:else}<Play
+                fill="currentColor"
+                size={18}
+              />{/if}</button
+          >
+          <button aria-label="Next frame" onclick={() => seek(index + 1)}
+            ><StepForward size={19} /></button
+          >
+          <div class="timeline">
+            {#each starts.slice(0, -1) as _, i}
+              <button
+                aria-label={"Frame " + (i + 1)}
+                aria-pressed={i === index}
+                onclick={() => seek(i)}
+                ><span class:filled={i <= index}></span></button
+              >
+            {/each}
+          </div>
+          <output>{index + 1} / {count}</output>
+          <label
+            ><select aria-label="Playback speed" bind:value={speed}
+              >{#each [0.25, 0.5, 1, 1.5, 2] as rate}<option value={rate}
+                  >{rate}×</option
+                >{/each}</select
+            ><ChevronDown size={14} /></label
+          >
+          <button
+            aria-label="Flip horizontally"
+            aria-pressed={flip}
+            onclick={() => (flip = !flip)}><FlipHorizontal2 size={20} /></button
+          >
+        </div>
+      {/if}
+      {#if skin.id === "sculpt"}
+        <div class="breaks">
+          <strong>Try a reminder</strong>
+          <button
+            aria-pressed={demo === "water"}
+            onclick={() => preview("water")}
+            ><GlassWater size={17} />Water break</button
+          >
+          <button
+            aria-pressed={demo === "posture"}
+            onclick={() => preview("posture")}
+            ><PersonStanding size={17} />Posture break</button
+          >
+          {#if demo}<button onclick={() => preview()}>End preview</button>{/if}
+        </div>
+      {/if}
     </section>
     <h2>Sprite set</h2>
     <div class="cards">
@@ -111,6 +191,9 @@
           aria-pressed={skin.id === item.id}
           style:--tint={item.color}
           onclick={() => {
+            preview();
+            if (item.id !== "sculpt" && !(clip in animationFrames))
+              clip = "idle";
             skin = item;
             elapsed = 0;
           }}
@@ -125,10 +208,11 @@
       {/each}
     </div>
     <h2>Animation</h2>
-    <div class="clips">
-      {#each clips as key}<button
-          aria-pressed={clip === key}
+    <div class="clips" class:pixelClips={skin.id === "sculpt"}>
+      {#each skin.id === "sculpt" ? rows : clips as key}<button
+          aria-pressed={(current?.clip ?? clip) === key}
           onclick={() => {
+            preview();
             clip = key;
             elapsed = 0;
           }}>{key}</button
@@ -392,6 +476,88 @@
     padding: 11px 0;
     text-transform: capitalize;
     border: 1px solid var(--border);
+  }
+  .breaks,
+  .responses {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 12px 18px;
+  }
+  .responses {
+    min-height: 42px;
+    justify-content: center;
+  }
+  .breaks {
+    border-top: 1px solid var(--border);
+    background: #f9fbff;
+  }
+  strong {
+    margin-right: 8px;
+    font-size: 15px;
+  }
+  .breaks button,
+  .responses button {
+    padding: 8px 12px;
+    gap: 6px;
+    border: 1px solid var(--border);
+    font-size: 14px;
+  }
+  .breaks button[aria-pressed="true"] {
+    background: #e7eeff;
+    color: var(--blue);
+    border-color: var(--blue);
+  }
+  .moving {
+    position: absolute;
+    width: min(27%, 290px);
+    bottom: 5%;
+    left: 50%;
+    translate: -50% 0;
+  }
+  .shade {
+    position: absolute;
+    bottom: 6%;
+    left: 29%;
+    width: 42%;
+    height: 5%;
+    border-radius: 50%;
+    background: #34682755;
+    z-index: -1;
+  }
+  @media (min-width: 991px) {
+    .clips.pixelClips {
+      grid-template-columns: repeat(10, 1fr);
+    }
+  }
+  @media (max-width: 990px) {
+    .clips.pixelClips {
+      grid-template-columns: repeat(5, 1fr);
+    }
+    .moving {
+      width: min(52%, 220px);
+    }
+  }
+  @media (max-width: 620px) {
+    .breaks,
+    .responses {
+      padding: 10px;
+      gap: 5px;
+      justify-content: center;
+    }
+    strong {
+      width: 100%;
+      text-align: center;
+    }
+    .responses button,
+    .breaks button {
+      padding: 8px;
+      font-size: 13px;
+    }
+    .clips.pixelClips {
+      grid-template-columns: repeat(3, 1fr);
+    }
   }
   @media (max-width: 990px) {
     .cards {

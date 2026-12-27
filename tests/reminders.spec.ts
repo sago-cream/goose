@@ -1,0 +1,94 @@
+import { test, expect } from "@playwright/test";
+import { cue, due, schedule, snooze } from "../src/lib/goose/reminders";
+
+test("a missed night yields one prompt and snooze protects the next five minutes", () => {
+  const now = new Date(2026, 5, 1, 21, 45).getTime();
+  const plan = schedule(now);
+  const minute = 60000;
+  expect(due(plan, now + 45 * minute)).toBeUndefined();
+  const wake = now + 12 * 60 * minute;
+  expect(due(plan, wake)).toBe("posture");
+  expect(due(plan, wake)).toBeUndefined();
+  snooze(plan, "posture", wake);
+  expect(due(plan, wake + 5 * minute - 1)).toBeUndefined();
+  expect(due(plan, wake + 5 * minute)).toBe("posture");
+  plan.paused = true;
+  expect(due(plan, wake + 60 * minute)).toBeUndefined();
+});
+
+test("unanswered reminders make one call and turn back", () => {
+  for (const kind of ["water", "posture"] as const) {
+    const clips: string[] = [];
+    for (let ms = 0; ms < 60000; ms += 25) {
+      const stage = cue(kind, ms);
+      if (clips.at(-1) !== stage.clip) clips.push(stage.clip);
+      if (stage.finished) {
+        expect(stage.travel).toBe(0);
+        break;
+      }
+    }
+    expect(clips).toEqual([
+      "walk",
+      "alert",
+      kind === "water" ? "hydrate" : "posture",
+      "wait",
+      "honk",
+      "wait",
+      "turn",
+      "walk",
+    ]);
+    expect(cue(kind, 60000).finished).toBe(true);
+  }
+});
+
+test("Studio previews responses without scheduling real reminders", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/");
+  await page.getByText("Water break", { exact: true }).click();
+  await page.clock.runFor(4400);
+  await expect(page.getByText("Take a sip of water")).toBeVisible();
+  await page.getByText("Done", { exact: true }).click();
+  await page.clock.runFor(550);
+  await expect(page.getByText("Nicely done!")).toBeVisible();
+  await page.clock.runFor(4300);
+  await expect(page.getByLabel("Playback speed")).toBeVisible();
+  await page.getByText("Posture break", { exact: true }).click();
+  await page.clock.runFor(4600);
+  await page.getByText("Snooze 5 min", { exact: true }).click();
+  await page.clock.runFor(480);
+  await expect(page.getByText("Back in 5 minutes")).toBeVisible();
+  expect(
+    await page.evaluate(() => localStorage.getItem("goose.reminders.v1")),
+  ).toBeNull();
+});
+
+test("overlay persists snooze across reload", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/?overlay");
+  await page.locator("span[aria-hidden]").waitFor();
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "goose.reminders.v1",
+      JSON.stringify({
+        water: Date.now() - 1,
+        posture: Date.now() + 1800000,
+        quiet: false,
+        paused: false,
+      }),
+    ),
+  );
+  await page.reload();
+  await page.locator("span[aria-hidden]").waitFor();
+  await page.clock.runFor(4500);
+  await page.getByText("Snooze 5 min", { exact: true }).click();
+  await page.reload();
+  await page.locator("span[aria-hidden]").waitFor();
+  await page.clock.fastForward(295000);
+  await expect(page.getByRole("button")).toHaveCount(0);
+  await page.clock.runFor(10500);
+  await expect(page.getByText("Take a sip of water")).toBeVisible();
+  await page.getByText("Dismiss", { exact: true }).click();
+  await expect(page.getByRole("button")).toHaveCount(0);
+});

@@ -1,5 +1,7 @@
 mod bootstrap;
 mod overlay;
+#[cfg(desktop)]
+mod tray;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -7,6 +9,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             overlay::configure_overlay_window(app)?;
+            #[cfg(desktop)]
+            tray::install(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![bootstrap::get_bootstrap_state])
