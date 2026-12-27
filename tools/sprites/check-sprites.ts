@@ -75,7 +75,7 @@ for (const [row, clip] of rows.entries()) {
         "wait",
         "preen",
         "pet",
-        "glare",
+        "blank",
         "shake",
       ].includes(clip) &&
       (i === 0 || i === columns - 1)

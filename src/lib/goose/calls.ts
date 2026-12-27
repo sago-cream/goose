@@ -7,7 +7,7 @@ const onset: Record<Call, number> = {
   honk: 5,
   double: 3,
   long: 3,
-  angry: 4,
+  huh: 4,
   muffled: 4,
   sleepy: 4,
 };
@@ -19,7 +19,7 @@ const voices: Record<Call, [number, number, number, number]> = {
   honk: [260, 395, 0.25, 0.12],
   double: [300, 470, 0.17, 0.1],
   long: [210, 365, 0.82, 0.12],
-  angry: [315, 495, 0.31, 0.15],
+  huh: [226, 472, 0.28, 0.16],
   muffled: [190, 265, 0.24, 0.08],
   sleepy: [220, 182, 0.47, 0.07],
 };
@@ -52,7 +52,10 @@ export class Voice {
       const pitch = base * (0.97 + Math.random() * 0.06);
       reed.frequency.setValueAtTime(pitch, t);
       reed.frequency.exponentialRampToValueAtTime(peak, t + 0.32 * length);
-      reed.frequency.exponentialRampToValueAtTime(pitch * 0.84, t + length);
+      reed.frequency.exponentialRampToValueAtTime(
+        call === "huh" ? peak * 0.88 : pitch * 0.84,
+        t + length,
+      );
       gain.gain.setValueAtTime(0, t);
       gain.gain.linearRampToValueAtTime(level, t + 0.025);
       gain.gain.linearRampToValueAtTime(level * 0.8, t + length * 0.72);

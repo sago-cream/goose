@@ -128,14 +128,42 @@
   }
   function point(x: number, y: number) {
     if (!drag && !kind) {
-      const near = Math.hypot(x - actor.x, y - actor.y + 38) < 230;
+      const near =
+        brain.direct || Math.hypot(x - actor.x, y - actor.y + 38) < 230;
       const entering = near && !brain.pointer;
       if (near || brain.pointer)
         brain.point(near ? { x, y } : undefined, actor);
-      if (entering || (live?.clip === "carry" && !brain.stage)) wake();
+      if (
+        entering ||
+        ((live?.clip === "carry" || live?.clip === "caught") && !brain.stage)
+      )
+        wake();
     }
   }
+  let aiming = $state(false);
+  let aim = { x: 0, y: 0 };
+  let aimTimer: ReturnType<typeof setTimeout>;
+  function startCatch(x: number, y: number) {
+    aiming = false;
+    if (drag || kind) return;
+    notice = "";
+    const next = { ...actor };
+    brain.catchAt({ x, y }, next, bounds);
+    actor = next;
+    live = { clip: "flutter", elapsed: 0 };
+    wake();
+  }
+  function armCatch(e: MouseEvent) {
+    aim = { x: e.clientX, y: e.clientY };
+    aiming = true;
+    clearTimeout(aimTimer);
+    aimTimer = setTimeout(() => startCatch(aim.x, aim.y), 1250);
+  }
   function track(event: PointerEvent) {
+    if (aiming) {
+      aim = { x: event.clientX, y: event.clientY };
+      return;
+    }
     if (!native && event.pointerType === "mouse" && !event.buttons)
       point(event.clientX, event.clientY);
   }
@@ -156,7 +184,9 @@
   );
   const y = $derived(actor.y);
   const carry = $derived(
-    !drag && !kind && live?.clip === "carry" ? actor.direction : 0,
+    !drag && !kind && live?.clip === "carry"
+      ? actor.direction * (brain.direct ? 2 : 1)
+      : 0,
   );
   let syncing = false;
   async function syncTarget() {
@@ -249,7 +279,7 @@
     const sample = brain.takeCall();
     if (sample) sound(sample);
     actor = next;
-    live = { clip, elapsed: 0 };
+    live = { clip: brain.stage?.clip ?? clip, elapsed: 0 };
     wake();
   }
   function resize() {
@@ -350,6 +380,7 @@
       if (now - started > 60000 || (!manual && resting(plan, now))) finish();
       return;
     }
+    if (brain.direct) return;
     const next = due(plan, now);
     if (next) begin(next);
   }
@@ -372,6 +403,11 @@
           until = Date.now() + 3000;
         })
       : undefined;
+    const catchCursor = native
+      ? listen<[number, number]>("pet-catch", ({ payload: [px, py] }) =>
+          startCatch(px / devicePixelRatio, py / devicePixelRatio),
+        )
+      : undefined;
     const releaseCursor = native
       ? listen("pet-release", () => brain.cancelCarry())
       : undefined;
@@ -384,7 +420,7 @@
       if (drag) {
         const prior = held;
         held = Date.now() - drag.since;
-        if (prior < 2000 && held >= 2000) sound("angry");
+        if (prior < 2000 && held >= 2000) sound("huh");
         swing *= 0.78;
         return held > 4000 && Math.abs(swing) < 0.2 ? 115 : 36;
       }
@@ -406,7 +442,7 @@
         (s &&
           (s.x !== s.toX ||
             s.y !== s.toY ||
-            ["stalk", "follow", "chase"].includes(s.clip)))
+            ["tiptoe", "follow", "chase"].includes(s.clip)))
       )
         return 34;
       const clip = s?.clip ?? actor.state,
@@ -427,6 +463,8 @@
     });
     wake = clock.wake;
     return () => {
+      clearTimeout(aimTimer);
+      void catchCursor?.then((remove) => remove());
       clock.stop();
       voice.close();
       void cursorStatus?.then((remove) => remove());
@@ -510,7 +548,11 @@
             ? "Water break…"
             : "Posture break…"}</strong
       >
+    {:else if aiming}
+      <strong>Move the pointer, then hold still</strong>
     {:else}
+      <button onclick={armCatch} aria-label="Catch my cursor once">Catch</button
+      >
       <button onclick={() => action("water")}>Water break</button>
       <button onclick={() => action("posture")}>Posture break</button>
     {/if}
@@ -560,7 +602,17 @@
   nav strong {
     padding: 0 12px;
   }
-  @media (max-width: 390px) {
+  @media (max-width: 460px) {
+    nav {
+      max-width: calc(100vw - 16px);
+      flex-wrap: wrap;
+      justify-content: center;
+      width: max-content;
+    }
+    nav strong {
+      padding: 0 4px;
+      font-size: 12px;
+    }
     nav button {
       padding: 7px 6px;
       font-size: 12px;

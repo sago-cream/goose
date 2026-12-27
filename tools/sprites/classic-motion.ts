@@ -71,9 +71,13 @@ export function renderClassic(clip: PixelClip, i: number) {
   const hy = 12 - round(p.headY - 45 + p.y + p.pitch * 1.3);
   const facingAway = rear > 0.72;
   const facing =
-    (clip !== "flutter" && front > 0.83 && !p.lookBack && !p.held && !p.jaw) ||
+    (clip !== "flutter" &&
+      front > 0.83 &&
+      !p.lookBack &&
+      !p.held &&
+      p.jaw < 0.25) ||
     (p.fold > 0.31 && !p.lookBack);
-  const walk = ["walk", "run", "stalk", "chase", "follow", "carry"].includes(
+  const walk = ["walk", "run", "tiptoe", "chase", "follow", "carry"].includes(
     clip,
   );
   // A planted ankle stays in world space while the pelvis sways over it.
@@ -334,11 +338,7 @@ export function renderClassic(clip: PixelClip, i: number) {
     for (const dx of eyes) {
       const x = hx + dx;
       line(hy, x, x + 1, ink);
-      if (p.brow) stroke(x - 1, hy - 3, x + 2, hy - 1, ink);
-      if (p.dizzy) {
-        stroke(x - 1, hy - 1, x + 1, hy + 1, ink);
-        stroke(x + 1, hy - 1, x - 1, hy + 1, ink);
-      } else if (p.smile) {
+      if (p.smile) {
         dot(x - 1, hy + 1, ink);
         dot(x + 2, hy + 1, ink);
       } else if (!p.blink) line(hy - 1, x, x + 1, ink);
@@ -352,6 +352,10 @@ export function renderClassic(clip: PixelClip, i: number) {
       line(hy + 2, bx - 3, bx + 3, orange);
       line(hy + 3, bx - 2, bx + 2, rust);
       line(hy + 4, bx - 1, bx + 1, ink);
+      if (p.jaw > 0) {
+        line(hy + 3, bx - 2, bx + 2, ink);
+        line(hy + 4, bx - 1, bx + 1, rust);
+      }
     } else {
       const length = round(
         8 - 7 * rear - 3 * Math.max(0, front) - 3 * Math.abs(p.pitch),
@@ -365,14 +369,6 @@ export function renderClassic(clip: PixelClip, i: number) {
           dot(bx + j, y + k, orange);
         if (j < length) dot(bx + j, bottom, rust);
         if (open && j < 3) dot(bx + j, y + 2, ink);
-      }
-      if (clip === "carry" || clip === "muffled") {
-        const x = bx + length - 1,
-          y = hy + 1;
-        for (let k = 0; k < 9; k++) line(y + k, x, x + Math.min(k, 6), ink);
-        for (let k = 2; k < 8; k++) line(y + k, x + 1, x + k - 1, white);
-        stroke(x + 3, y + 7, x + 5, y + 11, ink, 1);
-        stroke(x + 3, y + 7, x + 5, y + 11, white);
       }
       if (p.call) {
         const x = Math.min(58, bx + length + 3);

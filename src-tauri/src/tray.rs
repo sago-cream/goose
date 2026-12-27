@@ -56,6 +56,7 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
         None::<&str>,
     )?;
     let menu = MenuBuilder::new(app)
+        .text("catch", "Catch my cursor once")
         .items(&[&mute, &pause, &quiet, &play])
         .separator()
         .text("quit", "Quit Goose")
@@ -87,6 +88,17 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
                 play.is_checked().unwrap_or(false),
                 std::sync::atomic::Ordering::Relaxed,
             ),
+            "catch" => {
+                *app.state::<crate::pet_input::CursorPlay>()
+                    .1
+                    .lock()
+                    .unwrap() = Some(std::time::Instant::now());
+                let _ = app.emit_to(
+                    "overlay",
+                    "cursor-status",
+                    "Move your cursor, then hold still",
+                );
+            }
             "quit" => app.exit(0),
             action => {
                 let _ = app.emit_to("overlay", "goose-action", action);

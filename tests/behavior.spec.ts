@@ -33,7 +33,7 @@ test("a nearby cursor can be caught, released, petted or circled", () => {
   const { brain, run, actor, seen } = pet;
   brain.point({ x: actor.x + 94, y: actor.y - 53 }, actor);
   run(4200);
-  expect([...seen]).toEqual(["watch", "stalk", "chase", "snap", "carry"]);
+  expect([...seen]).toEqual(["watch", "tiptoe", "chase", "snap", "carry"]);
   brain.point(undefined, pet.actor);
   expect(brain.stage).toBeUndefined();
   const friendly = setup();
@@ -65,12 +65,12 @@ test("handling, missed chases, rest and quiet calls have bounded sequences", () 
   const { brain, run, seen } = pet;
   brain.drop(pet.actor, 3200);
   run(4900);
-  expect([...seen].slice(0, 3)).toEqual(["land", "shake", "glare"]);
+  expect([...seen].slice(0, 2)).toEqual(["land", "blank"]);
   for (let i = 0; i < 3; i++) {
     brain.preview("skid", pet.actor, bounds);
     run(925);
   }
-  expect(brain.stage?.clip).toBe("tantrum");
+  expect(brain.stage?.clip).toBe("stare");
   const rest = setup();
   rest.brain.ignored = 2;
   rest.brain.nextChoice = 0;
@@ -148,7 +148,7 @@ test("the support foot stays within one sprite pixel across each step", () => {
     "walk",
     "run",
     "follow",
-    "stalk",
+    "tiptoe",
     "chase",
     "carry",
   ] as const) {
@@ -174,4 +174,41 @@ test("the support foot stays within one sprite pixel across each step", () => {
       ).toBeLessThanOrEqual(1.1);
     }
   }
+});
+
+test("the confused errand returns home and a loud call startles its owner", () => {
+  const errand = setup();
+  const home = errand.actor.x;
+  errand.brain.preview("forgot", errand.actor, bounds);
+  errand.run(7400);
+  expect([...errand.seen].slice(0, 3)).toEqual(["walk", "forgot", "turn"]);
+  expect(errand.actor.x).toBeCloseTo(home);
+  const loud = setup();
+  loud.brain.preview("startled", loud.actor, bounds);
+  expect(loud.brain.takeCall()).toBe("huh");
+  loud.run(950);
+  expect(loud.brain.stage?.clip).toBe("startled");
+  expect(loud.brain.takeCall()).toBeUndefined();
+});
+test("test catch flies to the pointer, holds briefly and releases on movement", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Show desktop pet" }).click();
+  await page.clock.pauseAt(
+    new Date((await page.evaluate(() => Date.now())) + 200),
+  );
+  const goose = page.locator(".pet-sprite");
+  await page.getByRole("button", { name: "Catch my cursor once" }).click();
+  await page.mouse.move(510, 300);
+  await page.clock.runFor(1800);
+  await expect(goose).toHaveAttribute("data-motion", "flutter");
+  await page.clock.runFor(1750);
+  await expect(goose).toHaveAttribute("data-motion", "carry");
+  await page.clock.runFor(600);
+  await expect(goose).toHaveAttribute("data-motion", "caught");
+  await page.mouse.move(560, 300);
+  await page.clock.runFor(100);
+  await expect(goose).not.toHaveAttribute("data-motion", "caught");
 });

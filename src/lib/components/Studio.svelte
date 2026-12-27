@@ -37,18 +37,20 @@
       "sleep",
       "wake",
     ],
+    Quirks: ["stare", "forgot", "hesitate", "late", "oops", "startled", "nod"],
     Explore: ["hop", "flutter", "glide", "perch", "peek"],
     Cursor: [
       "watch",
       "follow",
-      "stalk",
+      "tiptoe",
       "chase",
       "snap",
       "carry",
+      "caught",
       "skid",
       "dizzy",
       "pet",
-      "tantrum",
+      "lost",
     ],
     Handling: [
       "pickup",
@@ -57,9 +59,9 @@
       "dangle",
       "land",
       "shake",
-      "glare",
+      "blank",
     ],
-    Calls: ["chirp", "honk", "double", "long", "angry", "muffled", "sleepy"],
+    Calls: ["chirp", "honk", "double", "long", "huh", "muffled", "sleepy"],
     Reminders: ["alert", "hydrate", "posture", "wait", "cheer"],
   } satisfies Record<string, PixelClip[]>;
   let roaming: GooseRenderer | undefined = $state();
@@ -219,9 +221,8 @@
 
       {#if pet}
         <div class="explain">
-          Drag and hold for a protest. Hover over its head to pet it, circle it
-          to make it dizzy, or click a move below to try it on the roaming
-          goose.
+          Drag the goose, pet its head or circle it. Choose Catch, then hold
+          your pointer still. Only the desktop app can move the real cursor.
         </div>
       {:else}
         <div class="breaks">

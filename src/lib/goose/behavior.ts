@@ -12,7 +12,7 @@ export const calls = [
   "honk",
   "double",
   "long",
-  "angry",
+  "huh",
   "muffled",
   "sleepy",
 ] as const;
@@ -73,17 +73,22 @@ const ground = (a: Actor) => ({
 export class Behavior {
   energy = 0.68;
   curiosity = 0.55;
-  mischief = 0.4;
+  confidence = 0.58;
+  confusion = 0;
   now = 0;
   nextCall = interval();
   nextFlight = 35000;
   nextChoice = 6500;
   socialAfter = 0;
-  waryUntil = 0;
+  private afterDrop = false;
+  private errand?: number;
+  private missedPointer = false;
+  private startled = false;
+  direct = false;
   happyUntil = 0;
   misses = 0;
   ignored = 0;
-  affection = 0;
+  attachment = 0;
   stage?: Stage;
   pointer?: Cursor;
   private lastPointer = -Infinity;
@@ -96,15 +101,48 @@ export class Behavior {
   private call?: Call;
   private carryOrigin?: Cursor;
   cancelCarry() {
-    if (this.stage?.clip === "carry") {
+    if (
+      this.stage?.clip === "carry" ||
+      this.stage?.clip === "caught" ||
+      this.direct
+    ) {
+      this.direct = false;
       this.stage = undefined;
       this.socialAfter = this.now + 14000;
     }
   }
+  catchAt(pos: Cursor, a: Actor, b: Bounds) {
+    this.reset();
+    this.pointer = pos;
+    this.direct = true;
+    a.direction = pos.x < b.width / 2 ? -1 : 1;
+    this.start(
+      "flutter",
+      a,
+      lengths.flutter,
+      clamp(pos.x - a.direction * 20, 39, b.width - 39),
+      clamp(pos.y + 63, 77, b.height),
+    );
+  }
+  private forget(a: Actor, b: Bounds) {
+    this.errand = a.x;
+    if (a.x + 70 * a.direction > b.width - 39 || a.x + 70 * a.direction < 39)
+      a.direction = a.direction === 1 ? -1 : 1;
+    this.start(
+      "walk",
+      a,
+      2 * lengths.walk,
+      a.x + a.direction * gaitSpeed("walk") * lengths.walk * 2,
+    );
+  }
   preview(clip: PixelClip, a: Actor, b: Bounds) {
     this.reset();
     this.home = Math.max(a.y, b.height - 60);
-    if (["flutter", "glide", "hop", "run", "carry"].includes(clip))
+    if (clip === "forgot") this.forget(a, b);
+    else if (clip === "startled") {
+      this.startled = true;
+      this.start("huh", a);
+    } else if (["flutter", "glide", "hop", "run", "carry"].includes(clip))
       this.travel(clip, a, b);
     else this.start(clip, a);
   }
@@ -115,6 +153,11 @@ export class Behavior {
   }
   reset() {
     this.stage = undefined;
+    this.direct = false;
+    this.afterDrop = false;
+    this.missedPointer = false;
+    this.errand = undefined;
+    this.startled = false;
     this.afterTurn = undefined;
     this.hover = 0;
     this.circle = 0;
@@ -134,6 +177,7 @@ export class Behavior {
   }
   point(pos: Cursor | undefined, a: Actor) {
     if (!pos) {
+      if (this.stage?.clip === "watch") this.missedPointer = true;
       this.cancelCarry();
       this.petted = false;
       this.pointer = undefined;
@@ -145,7 +189,7 @@ export class Behavior {
     if (this.pointer && this.pointer.x === pos.x && this.pointer.y === pos.y)
       return;
     if (
-      this.stage?.clip === "carry" &&
+      (this.stage?.clip === "carry" || this.stage?.clip === "caught") &&
       this.carryOrigin &&
       Math.hypot(pos.x - this.carryOrigin.x, pos.y - this.carryOrigin.y) > 1
     )
@@ -154,6 +198,12 @@ export class Behavior {
       dy = pos.y - a.y + 37;
     const r = Math.hypot(dx, dy),
       angle = Math.atan2(dy, dx);
+    if (
+      this.stage?.clip === "watch" &&
+      this.pointer &&
+      Math.hypot(pos.x - this.pointer.x, pos.y - this.pointer.y) > 65
+    )
+      this.missedPointer = true;
     if (this.now - this.lastPointer > 550 || r > 155 || r < 21) {
       this.angle = undefined;
       this.circle = 0;
@@ -177,11 +227,12 @@ export class Behavior {
     this.stage = { clip, duration, elapsed: 0, x: a.x, y: a.y, toX, toY };
     if (isCall(clip)) this.call = clip;
     if (clip === "carry") this.call = "muffled";
-    if (clip === "tantrum") this.call = "angry";
+    return this.stage;
   }
   drop(a: Actor, held: number) {
     this.reset();
-    this.waryUntil = this.now + Math.min(30000, 5000 + held * 3);
+    this.afterDrop = true;
+    this.confusion = clamp(0.27 + held / 5200);
     this.socialAfter = this.now + 3500;
     this.nextFlight = this.now + 40000;
     this.nextChoice = this.now + 6500;
@@ -189,11 +240,9 @@ export class Behavior {
   }
   private travel(clip: PixelClip, a: Actor, b: Bounds) {
     const up = a.y > 185;
-    const away = clip === "run" && this.now < this.waryUntil;
-    const sign =
-      away && this.pointer ? (this.pointer.x < a.x ? 1 : -1) : a.direction;
+    const sign = a.direction;
     const distance =
-      clip === "hop" ? 52 : clip === "run" ? 96 : clip === "carry" ? 46 : 125;
+      clip === "hop" ? 52 : clip === "run" ? 96 : clip === "carry" ? 18 : 125;
     const dir =
       a.x + distance * sign > b.width - 39 || a.x + distance * sign < 39
         ? -sign
@@ -209,9 +258,11 @@ export class Behavior {
             ? Math.min(this.home, a.y + 125 + Math.random() * 70)
             : a.y;
     const duration =
-      clip === "run" || clip === "carry"
-        ? Math.abs(toX - a.x) / gaitSpeed(clip)
-        : lengths[clip];
+      clip === "carry"
+        ? 480
+        : clip === "run"
+          ? Math.abs(toX - a.x) / gaitSpeed(clip)
+          : lengths[clip];
     this.start(clip, a, duration, toX, toY);
   }
   private near(a: Actor) {
@@ -235,8 +286,8 @@ export class Behavior {
     if (!this.petted && this.hover > 420) {
       this.petted = true;
       this.hover = 0;
-      this.affection = clamp(this.affection + 0.32);
-      this.waryUntil = 0;
+      this.attachment = clamp(this.attachment + 0.32);
+      this.confusion = 0;
       this.socialAfter = this.now + 2700;
       this.start("pet", a);
       this.call = "chirp";
@@ -248,11 +299,6 @@ export class Behavior {
       this.now - this.lastPointer > 1800
     )
       return false;
-    if (this.now < this.waryUntil) {
-      this.start("glare", a);
-      this.socialAfter = this.now + 6000;
-      return true;
-    }
     if (Math.abs(dx) > 12 && dx * a.direction < 0) {
       this.start("turn", a);
       this.afterTurn = "watch";
@@ -264,26 +310,50 @@ export class Behavior {
     const mouse = this.pointer;
     switch (clip) {
       case "walk":
+        if (this.errand !== undefined) {
+          this.start("forgot", a);
+          break;
+        }
         if (Math.min(a.x, b.width - a.x) <= 40) this.start("peek", a);
         break;
+      case "forgot":
+        if (this.errand !== undefined) this.start("turn", a);
+        break;
       case "turn":
-        if (this.afterTurn) {
+        if (this.errand !== undefined) {
+          const dest = this.errand;
+          this.errand = undefined;
+          this.start(
+            "walk",
+            a,
+            Math.max(1, Math.abs(dest - a.x) / gaitSpeed("walk")),
+            dest,
+          );
+        } else if (this.afterTurn) {
           this.start(this.afterTurn, a);
           this.afterTurn = undefined;
         }
         break;
       case "watch":
+        if (this.missedPointer || !mouse) {
+          this.missedPointer = false;
+          this.start("late", a);
+          this.socialAfter = this.now + 3000;
+          break;
+        }
         if (mouse && this.near(a) < 170 && Math.abs(mouse.y - a.y + 56) < 76)
           this.start(
-            this.affection > 0.45 || this.mischief < 0.32 ? "follow" : "stalk",
+            this.attachment > 0.45 || this.confidence < 0.32
+              ? "follow"
+              : "tiptoe",
             a,
             1350,
           );
         else this.socialAfter = this.now + 2500;
         break;
       case "follow":
-      case "stalk":
-        if (mouse && this.near(a) < 205 && this.mischief > 0.24)
+      case "tiptoe":
+        if (mouse && this.near(a) < 205 && this.confidence > 0.24)
           this.start("chase", a, 1600);
         else this.socialAfter = this.now + 4000;
         break;
@@ -296,21 +366,38 @@ export class Behavior {
           Math.hypot(mouse.x - a.x - 30 * a.direction, mouse.y - a.y + 53) < 28
         ) {
           this.misses = 0;
+          this.confidence = clamp(this.confidence + 0.15);
           this.carryOrigin = mouse;
+          // A single short waddle, then stand with the bill half open.
           this.travel("carry", a, b);
-        } else this.start("skid", a);
-        break;
-      case "skid":
-        this.misses++;
-        this.socialAfter = this.now + 13000;
-        if (this.misses >= 3) {
-          this.misses = 0;
-          this.start("tantrum", a);
+        } else {
+          this.direct = false;
+          this.start("skid", a);
         }
         break;
+      case "skid":
+        this.direct = false;
+        this.misses = Math.min(3, this.misses + 1);
+        this.confidence = clamp(this.confidence - 0.11);
+        this.confusion = clamp(this.confusion + 0.33);
+        this.socialAfter = this.now + 9500;
+        this.start(this.misses >= 3 ? "stare" : "lost", a);
+        if (this.misses >= 3) this.misses = 0;
+        break;
       case "carry":
-        this.socialAfter = this.now + 20000;
-        this.start("cheer", a);
+        this.direct = false;
+        this.start("caught", a);
+        this.socialAfter = this.now + 16000;
+        break;
+      case "huh":
+      case "honk":
+        if (this.startled) {
+          this.startled = false;
+          this.start("startled", a);
+        }
+        break;
+      case "dizzy":
+        this.start("stare", a).elapsed = frameStarts("stare")[3];
         break;
       case "sit":
         this.start("sleep", a, lengths.sleep * 3);
@@ -325,14 +412,25 @@ export class Behavior {
         this.start("land", a);
         break;
       case "land":
-        this.start(this.now < this.waryUntil ? "shake" : "perch", a);
+        if (this.direct) {
+          this.start("snap", a);
+          break;
+        }
+        if (!this.afterDrop) this.start("perch", a);
+        else if (this.confusion > 0.38 || Math.random() > 0.25)
+          this.start("blank", a);
+        else this.afterDrop = false;
         break;
-      case "shake":
-        this.start("glare", a);
-        break;
-      case "glare":
-        if (this.now < this.waryUntil && Math.random() < 0.55)
-          this.travel("run", a, b);
+      case "blank":
+        if (this.afterDrop) {
+          this.afterDrop = false;
+          if (mouse && this.near(a) > 52 && this.near(a) < 210) {
+            if ((mouse.x - a.x) * a.direction < 0) {
+              this.afterTurn = "follow";
+              this.start("turn", a);
+            } else this.start("follow", a, 1600);
+          }
+        }
         break;
     }
   }
@@ -350,27 +448,36 @@ export class Behavior {
               ? 0.000001
               : -0.000005),
     );
-    this.affection = clamp(this.affection - dt / 240000);
+    this.attachment = clamp(this.attachment - dt / 240000);
     this.curiosity = clamp(
-      0.52 + 0.26 * Math.sin(this.now / 47000) + this.affection * 0.2,
+      0.52 + 0.26 * Math.sin(this.now / 47000) + this.attachment * 0.2,
     );
-    this.mischief = clamp(
-      0.28 + 0.31 * Math.sin(this.now / 82000) + this.energy * 0.32,
+    this.confusion = clamp(this.confusion - dt / 28000);
+    this.confidence = clamp(
+      this.confidence +
+        ((0.4 + 0.35 * this.energy - 0.26 * this.confusion - this.confidence) *
+          dt) /
+          22000,
     );
-    if (!this.stage || ["watch", "stalk", "follow"].includes(action))
+
+    if (!this.stage || ["watch", "tiptoe", "follow"].includes(action))
       this.social(a, dt);
     if (!this.stage && a.state === "idle") {
       if (this.now >= this.nextCall) {
         this.nextCall = this.now + interval();
-        if (!quiet)
+        if (!quiet) {
+          this.startled = true;
           this.start(
             this.energy < 0.28
               ? "sleepy"
-              : (["chirp", "honk", "double", "long"] as const)[
+              : (["chirp", "honk", "double", "huh"] as const)[
                   Math.floor(Math.random() * 4)
                 ],
             a,
           );
+          if (this.call !== "huh" && this.call !== "honk")
+            this.startled = false;
+        }
       } else if (this.now >= this.nextFlight && b.height > 265) {
         this.nextFlight = this.now + 45000 + Math.random() * 80000;
         this.travel(
@@ -389,9 +496,14 @@ export class Behavior {
         else if (this.now < this.happyUntil) {
           this.start("cheer", a);
           this.happyUntil = 0;
-        } else if (roll < 0.25 && this.energy > 0.58) this.travel("run", a, b);
-        else if (roll < 0.47) this.start("preen", a);
-        else if (roll < 0.63) this.start("posture", a);
+        } else if (roll < 0.12) this.start("stare", a);
+        else if (roll < 0.24) this.forget(a, b);
+        else if (roll < 0.35) this.start("hesitate", a);
+        else if (roll < 0.46) this.start("oops", a);
+        else if (roll < 0.55) this.start("nod", a);
+        else if (roll < 0.64 && this.energy > 0.58) this.travel("run", a, b);
+        else if (roll < 0.71) this.start("preen", a);
+        else if (roll < 0.76) this.start("posture", a);
         else if (roll < 0.8) {
           const edge = a.x < b.width / 2 ? 39 : b.width - 39;
           a.direction = edge < a.x ? -1 : 1;
@@ -406,7 +518,17 @@ export class Behavior {
     }
     const s = this.stage;
     if (!s) return tickGooseMotion(a, dt, { ...b, floorY: a.y });
-    s.elapsed += dt;
+    const before = s.elapsed;
+    // The explicit catch demo uses a shorter approach but keeps all
+    // sixteen drawings and the normal cadence for landing and snapping.
+    s.elapsed += this.direct && s.clip === "flutter" ? dt * 1.8 : dt;
+    if (
+      s.clip === "blank" &&
+      this.afterDrop &&
+      before < frameStarts("blank")[9] &&
+      s.elapsed >= frameStarts("blank")[9]
+    )
+      this.call = "chirp";
     const flight =
       s.clip === "hop" || s.clip === "flutter" || s.clip === "glide";
     const load = flight ? frameStarts(s.clip)[3] : 0;
@@ -419,7 +541,7 @@ export class Behavior {
       s.elapsed - dt < pivotTime
     )
       a.direction = a.direction === 1 ? -1 : 1;
-    if (["stalk", "follow", "chase"].includes(s.clip) && this.pointer) {
+    if (["tiptoe", "follow", "chase"].includes(s.clip) && this.pointer) {
       const dx = this.pointer.x - a.x;
       if (Math.abs(dx) > 6) a.direction = dx > 0 ? 1 : -1;
       const speed = gaitSpeed(s.clip);
@@ -428,7 +550,7 @@ export class Behavior {
       // Keep the feet planted. The lowered neck reaches toward the
       // pointer, and a pointer too high to reach produces a miss.
       if (this.near(a) < 35 && s.clip === "chase") s.elapsed = s.duration;
-    } else if (!["stalk", "follow", "chase"].includes(s.clip)) {
+    } else if (!["tiptoe", "follow", "chase"].includes(s.clip)) {
       a.x = s.x + (s.toX - s.x) * (s.clip === "skid" ? 1 - (1 - t) ** 3 : t);
       a.y =
         s.y +

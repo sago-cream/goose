@@ -29,7 +29,7 @@ fn nudge(
 
 // Cursor play is session-only. Only the native tray can grant it.
 #[derive(Default)]
-pub struct CursorPlay(pub AtomicBool);
+pub struct CursorPlay(pub AtomicBool, pub Mutex<Option<Instant>>);
 #[cfg(target_os = "macos")]
 fn stop_requested() -> bool {
     #[link(name = "CoreGraphics", kind = "framework")]
@@ -121,6 +121,7 @@ pub fn install(window: &WebviewWindow) -> tauri::Result<()> {
     window.manage(CursorPlay::default());
     let window = window.clone();
     std::thread::spawn(move || {
+        let mut requested = None;
         let mut active = false;
         let mut previous = None;
         let mut near = false;
@@ -149,7 +150,36 @@ pub fn install(window: &WebviewWindow) -> tauri::Result<()> {
                 carrying = false;
                 stopped = false;
             }
-            let enabled = window.state::<CursorPlay>().0.load(Ordering::Relaxed);
+            let play = window.state::<CursorPlay>();
+            // The menu grants one attempt only. Give the user time to move
+            // away from the menu, then sample the pointer for this approach.
+            let mut request = play.1.lock().unwrap();
+            if let Some(at) = *request {
+                if at.elapsed() >= Duration::from_millis(1250) {
+                    *request = None;
+                    if !stop_requested() && !target.dragging {
+                        requested = Some(Instant::now());
+                        let _ = window.emit("pet-catch", [x, y]);
+                    }
+                }
+            }
+            drop(request);
+            if let Some(at) = requested {
+                if at.elapsed() > Duration::from_secs(5) || stop_requested() || target.dragging {
+                    requested = None;
+                    let _ = window.emit("pet-release", ());
+                }
+            }
+            let single = target.carry.unsigned_abs() == 2;
+            let enabled = if single {
+                requested.is_some() || carrying
+            } else {
+                play.0.load(Ordering::Relaxed)
+            };
+            if single {
+                requested = None;
+            }
+
             if target.carry != 0 && enabled && !stopped {
                 if !carrying {
                     carry_start = Instant::now();
@@ -179,7 +209,7 @@ pub fn install(window: &WebviewWindow) -> tauri::Result<()> {
                     }
                 }
             }
-            if (close || near)
+            if (close || near || requested.is_some())
                 && (moved || near != close)
                 && !target.dragging
                 && (!carrying || stopped)

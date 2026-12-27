@@ -43,29 +43,58 @@ export const timing = {
   peek: Array<number>(16).fill(150),
   watch: Array<number>(16).fill(92),
   follow: Array<number>(16).fill(41),
-  stalk: Array<number>(16).fill(82),
+  tiptoe: Array<number>(16).fill(82),
   chase: Array<number>(16).fill(25),
   snap: Array<number>(16).fill(36),
   carry: Array<number>(16).fill(52),
   skid: Array<number>(16).fill(57),
   dizzy: Array<number>(16).fill(90),
   pet: Array<number>(16).fill(112),
-  tantrum: Array<number>(16).fill(62),
+  lost: [
+    100, 80, 75, 85, 90, 160, 550, 120, 65, 360, 70, 240, 130, 90, 105, 160,
+  ],
   pickup: Array<number>(16).fill(50),
   kick: Array<number>(16).fill(75),
   struggle: [
     75, 75, 75, 80, 85, 90, 100, 110, 120, 130, 145, 155, 165, 175, 200, 220,
   ],
   dangle: Array<number>(16).fill(208),
-  land: Array<number>(16).fill(39),
+  land: Array<number>(16).fill(28),
   shake: Array<number>(16).fill(46),
-  glare: Array<number>(16).fill(102),
+  blank: [
+    900, 85, 100, 75, 155, 105, 110, 100, 115, 120, 145, 100, 100, 90, 100, 135,
+  ],
   chirp: Array<number>(16).fill(45),
   double: Array<number>(16).fill(60),
   long: Array<number>(16).fill(115),
-  angry: Array<number>(16).fill(59),
+  huh: [62, 58, 60, 55, 48, 45, 50, 63, 60, 45, 40, 36, 36, 33, 35, 35],
   muffled: Array<number>(16).fill(68),
   sleepy: Array<number>(16).fill(125),
+  stare: [
+    95, 85, 80, 95, 150, 680, 530, 80, 660, 410, 160, 75, 260, 130, 100, 120,
+  ],
+  forgot: [
+    150, 140, 140, 220, 480, 80, 350, 120, 115, 180, 400, 80, 190, 110, 120,
+    140,
+  ],
+  hesitate: [
+    100, 85, 75, 80, 85, 135, 320, 200, 75, 155, 90, 70, 80, 100, 145, 230,
+  ],
+  late: [
+    460, 195, 70, 50, 60, 75, 95, 415, 70, 160, 110, 110, 85, 90, 140, 155,
+  ],
+  oops: [
+    90, 85, 85, 95, 130, 240, 70, 65, 65, 100, 190, 80, 200, 110, 130, 220,
+  ],
+  startled: [
+    45, 35, 40, 48, 58, 125, 90, 80, 120, 390, 80, 120, 370, 105, 85, 120,
+  ],
+  nod: [
+    190, 220, 220, 165, 175, 340, 55, 60, 185, 210, 240, 250, 380, 65, 100, 210,
+  ],
+  caught: [
+    110, 90, 85, 120, 780, 75, 330, 155, 190, 225, 75, 280, 115, 110, 100, 140,
+  ],
 } satisfies Record<PixelClip, number[]>;
 export const rows = Object.keys(timing) as PixelClip[];
 export const columns = 16;
@@ -73,7 +102,7 @@ export const pivot = 8;
 export const strideLength = 8.2;
 export function stride(clip: PixelClip) {
   if (clip === "run" || clip === "chase") return 12;
-  if (clip === "follow" || clip === "stalk") return 10;
+  if (clip === "follow" || clip === "tiptoe") return 10;
   return strideLength;
 }
 
@@ -84,8 +113,7 @@ export function pose(clip: PixelClip, i: number) {
     fold: 0,
     glide: 0,
     lookBack: false,
-    brow: false,
-    dizzy: false,
+
     x: 0,
     y: 0,
     yaw: 0,
@@ -116,7 +144,7 @@ export function pose(clip: PixelClip, i: number) {
   switch (clip) {
     case "run":
     case "follow":
-    case "stalk":
+    case "tiptoe":
     case "chase":
     case "carry": {
       Object.assign(p, pose("walk", i));
@@ -131,12 +159,12 @@ export function pose(clip: PixelClip, i: number) {
         p.jump = (1.5 * Math.max(0, Math.abs(Math.sin(t)) - 0.68)) / 0.32;
         p.y += p.jump;
       }
-      if (clip === "stalk") {
-        p.y -= 3;
-        p.headX += 7;
-        p.headY -= 11;
-        p.lift *= 0.45;
-        p.pitch = -0.29;
+      if (clip === "tiptoe") {
+        p.headX += 4 - 2 * Math.cos(t * 2);
+        p.headY -= 1.5 + 1.5 * Math.sin(t * 2);
+        p.lift *= 1.18;
+        p.pitch = 0.16 * Math.sin(t * 2);
+        p.jaw = 0.15;
       }
       if (clip === "follow") {
         p.headX += 2;
@@ -239,24 +267,136 @@ export function pose(clip: PixelClip, i: number) {
       p.tail = 2 * tuck * Math.cos(t);
       break;
     }
+    // Leave the body still for a beat before the head catches up.
+    case "stare":
+    case "blank":
+    case "forgot":
+    case "late":
+    case "lost":
+    case "caught": {
+      const face = {
+        stare: [0, 0.3, 0.6, 0.9, 1, 1, 1, 1, 1, 1, 1, 1, 0.9, 0.6, 0.3, 0],
+        blank: [0, 0, 0, 0, 0, 0.15, 0.4, 0.68, 0.9, 1, 1, 1, 1, 0.73, 0.38, 0],
+        forgot: [0, 0, 0, 0, 0, 0, 0, 0.33, 0.59, 0.88, 1, 1, 1, 0.67, 0.34, 0],
+        late: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.32, 0.62, 1, 1, 0.7, 0.3, 0],
+        lost: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.08, 0.09, 0.1, 0.1, 0.08, 0.04, 0],
+        caught: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      }[clip][i];
+      const reach =
+        clip === "late"
+          ? [0, 0, 0, 2, 6, 8, 7, 6, 6, 5, 3, 1, 0, 0, 0, 0][i]
+          : clip === "lost"
+            ? hold * 6
+            : clip === "forgot"
+              ? [0, 1, 2, 3, 3, 3, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0][i]
+              : 0;
+      p.glance = face * 1.16;
+      p.headX += reach - face * 3;
+      p.headY -=
+        reach * (clip === "lost" ? 1.35 : 0.62) +
+        face * (clip === "blank" ? 2 : 0);
+      p.pitch = -0.06 * reach;
+      p.blink =
+        clip === "blank"
+          ? i === 1 || i === 3
+          : clip === "stare"
+            ? i === 7 || i === 11
+            : clip === "late"
+              ? i === 2 || i === 8
+              : clip === "lost"
+                ? i === 8 || i === 10
+                : i === 5 || i === 10;
+      if (clip === "stare" && i >= 8 && i <= 12) {
+        p.jaw = 0.15;
+        p.headZ = 2;
+      }
+      if (clip === "forgot") {
+        p.tail = arc * 2;
+        p.wing = arc * 0.35;
+      }
+      if (clip === "blank" && i === 10) p.jaw = 0.15;
+      if (clip === "caught") {
+        p.jaw = 0.15;
+        p.pitch = 0.08;
+        p.headY += 1.5;
+        p.headZ = arc * 1.5;
+      }
+      break;
+    }
+    case "hesitate": {
+      const lean = [
+        0, 0.16, 0.4, 0.7, 0.96, 1, 1, 0.97, 0.97, 0.85, 0.57, 0.23, -0.08,
+        -0.04, 0, 0,
+      ][i];
+      p.x = lean * 2;
+      p.headX += lean * 6;
+      p.headY -= lean * 4;
+      p.pitch = -0.28 * lean;
+      p.lift = 0.86 * lean;
+      p.tail = lean * 2;
+      p.blink = i === 8;
+      p.wing = 0.52 * lean;
+      break;
+    }
+    case "oops": {
+      const fail = [
+        0, 0, 0, 0, 0, 0, 0.36, 0.8, 1, 0.67, 0.29, 0.11, 0, 0, 0, 0,
+      ][i];
+      const fold = [
+        0, 0.16, 0.42, 0.7, 0.92, 1, 0.85, 0.62, 0.38, 0.12, 0, 0, 0, 0, 0, 0,
+      ][i];
+      p.fold = fold;
+      p.lookBack = fold > 0.57;
+      p.pitch = -0.75 * fold + 0.28 * fail;
+      p.headX -= fold * 14 + fail * 5;
+      p.headY -= fold * 15 + fail * 3;
+      p.roll = -0.29 * fail;
+      p.lift = -fail;
+      p.spread = 0.64 * fail;
+      p.tail = fail * 2;
+      p.glance = i >= 11 && i <= 13 ? 1 : 0;
+      p.blink = i === 5 || i === 11;
+      break;
+    }
+    case "nod": {
+      const sag = [
+        0, 0.14, 0.33, 0.52, 0.77, 1, 0.45, -0.15, 0, 0.15, 0.48, 0.79, 1, 0.26,
+        -0.11, 0,
+      ][i];
+      p.y = -3 * sag;
+      p.headY -= sag * 14;
+      p.headX += sag * 6;
+      p.blink = sag > 0.41;
+      p.pitch = -0.84 * sag;
+      p.jaw = sag > 0.75 ? 0.16 : 0;
+      p.wing = i === 7 || i === 13 ? 0.8 : 0;
+      break;
+    }
+    case "startled": {
+      const jolt = [0, 0, 0, 0.25, 0.68, 1, 0.55, 0.21, 0, 0, 0, 0, 0, 0, 0, 0][
+        i
+      ];
+      p.headY += jolt * 3;
+      p.headX -= jolt * 4;
+      p.spread = jolt * 0.49;
+      p.glance = i >= 8 && i < 11 ? 1 : 0;
+      p.blink = i === 2 || i === 10;
+      p.headZ = i > 10 && i < 14 ? -3 : 0;
+      p.pitch = i === 12 ? 0.2 : 0;
+      break;
+    }
     case "peek":
     case "watch":
-    case "pet":
-    case "glare": {
-      p.headX += hold * (clip === "peek" ? 8 : clip === "glare" ? -4 : 1);
+    case "pet": {
+      p.headX += hold * (clip === "peek" ? 8 : 1);
       p.headY -= hold * (clip === "pet" ? 6 : clip === "peek" ? 8 : 2);
       p.glance = hold * (clip === "peek" ? 0.6 : 1);
-      p.pitch =
-        hold * (clip === "pet" ? 0.35 : clip === "glare" ? -0.32 : -0.14);
+      p.pitch = hold * (clip === "pet" ? 0.35 : -0.14);
       if (clip === "pet") {
         p.smile = hold > 0.3;
         p.tail = hold * 2 * Math.sin(3 * t);
         p.y = -2 * hold;
         p.headZ = hold * 3 * Math.sin(t * 2);
-      }
-      if (clip === "glare") {
-        p.blink = i === 10;
-        p.brow = hold > 0.45;
       }
       if (clip === "peek") {
         p.y = -3 * hold;
@@ -266,7 +406,6 @@ export function pose(clip: PixelClip, i: number) {
     }
     case "snap":
     case "skid":
-    case "tantrum":
     case "dizzy":
     case "shake": {
       if (clip === "snap") {
@@ -287,15 +426,6 @@ export function pose(clip: PixelClip, i: number) {
         p.spread = 0.53 * hold;
         p.plant = hold * 3;
         p.pitch = hold * 0.31;
-      } else if (clip === "tantrum") {
-        const stamp = Math.sin(3 * t) * hold;
-        p.lift = stamp;
-        p.y = 2 * Math.abs(stamp);
-        p.spread = hold * (0.55 + 0.23 * Math.abs(stamp));
-        p.jaw = 0.55 * hold;
-        p.headY -= 6 * hold;
-        p.brow = hold > 0.3;
-        p.call = i === 7 ? 2 : 0;
       } else {
         const wobble = hold * Math.sin(t * (clip === "shake" ? 3 : 2));
         p.roll = 0.21 * wobble;
@@ -304,7 +434,12 @@ export function pose(clip: PixelClip, i: number) {
         p.tail = -3 * wobble;
         p.glance = hold;
         p.blink = clip === "shake" && hold > 0.6;
-        p.dizzy = clip === "dizzy" && hold > 0.3;
+
+        if (clip === "dizzy" && i >= 10) {
+          p.glance = [0.35, 0.58, 0.82, 1, 1, 1][i - 10];
+          p.headX -= 2;
+          p.blink = i === 14;
+        }
         p.pitch = 0.3 * wobble;
         p.wing = hold * (0.6 + wobble * 0.45);
       }
@@ -316,10 +451,10 @@ export function pose(clip: PixelClip, i: number) {
     case "dangle": {
       const start = clip === "pickup",
         limp = clip === "dangle",
-        angry = clip === "struggle";
+        huh = clip === "struggle";
       // Two pedal strokes, then one last protest that loses amplitude
       // and ends at exactly the first dangling pose.
-      const fade = angry ? Math.min(1, (1 - u) * 1.8) : 1;
+      const fade = huh ? Math.min(1, (1 - u) * 1.8) : 1;
       const strength = start ? u : limp ? 0.17 : 0.17 + 0.83 * fade;
       const phase = start ? 0 : limp ? t : 4 * Math.PI * u;
       const loose = limp ? 1 : 1 - fade;
@@ -328,7 +463,7 @@ export function pose(clip: PixelClip, i: number) {
         (1 - loose) * (start ? arc * 8 + u * 3 : 3 + 2 * Math.sin(phase));
       p.headX +=
         loose * 5 + (1 - loose) * 2 * Math.cos(phase) * (start ? u : 1);
-      p.pitch = -0.7 * loose + (angry ? 0.19 * arc : 0);
+      p.pitch = -0.7 * loose + (huh ? 0.19 * arc : 0);
       p.y = 1.5 * Math.sin(phase);
       p.spread = start
         ? 0.66 * u
@@ -338,9 +473,8 @@ export function pose(clip: PixelClip, i: number) {
       p.held = true;
       p.tail = 2 * Math.sin(phase);
       p.blink = loose > 0.7 && (!limp || i < 11);
-      p.brow = angry && i > 0 && i < 11;
-      p.jaw = angry && i >= 3 && i < 7 ? 0.67 : 0;
-      p.call = angry && i === 5 ? 2 : 0;
+      p.jaw = huh && i >= 3 && i < 7 ? 0.67 : 0;
+      p.call = huh && i === 5 ? 2 : 0;
       break;
     }
     case "land": {
@@ -355,12 +489,12 @@ export function pose(clip: PixelClip, i: number) {
     case "chirp":
     case "double":
     case "long":
-    case "angry":
+    case "huh":
     case "muffled":
     case "sleepy": {
       const short = clip === "chirp",
         soft = clip === "sleepy",
-        angry = clip === "angry",
+        huh = clip === "huh",
         muffled = clip === "muffled";
       const pulse =
         clip === "double"
@@ -368,17 +502,16 @@ export function pose(clip: PixelClip, i: number) {
           : clip === "long"
             ? hold
             : Math.max(0, 1 - Math.abs(i - 7) / (soft ? 6 : 4));
-      p.headX += pulse * (angry ? 7 : short ? 0 : 2);
-      p.headY += pulse * (soft ? -7 : angry ? -3 : 2);
-      p.pitch = pulse * (soft ? -0.2 : angry ? 0.05 : 0.38);
+      p.headX += pulse * (huh ? -3 : short ? 0 : 2);
+      p.headY += pulse * (soft ? -7 : 2);
+      p.pitch = pulse * (soft ? -0.2 : huh ? 0.22 : 0.38);
       p.chest = hold;
       p.y = soft ? -hold * 3 : arc;
       p.jaw = pulse * (muffled ? 0.13 : short ? 0.24 : 0.68);
-      p.brow = angry && hold > 0.3;
       p.glance = short ? hold * 0.7 : 0;
       p.call = pulse > 0.6 ? (short || soft ? 1 : 2) : 0;
-      p.blink = soft ? hold > 0.4 : !angry && pulse > 0.85;
-      p.wing = angry ? hold : 0;
+      p.blink = soft ? hold > 0.4 : !huh && pulse > 0.85;
+      p.wing = huh ? pulse : 0;
       break;
     }
 
@@ -391,6 +524,7 @@ export function pose(clip: PixelClip, i: number) {
         0,
       ][i];
       p.blink = i === 10;
+      p.jaw = i >= 5 && i <= 9 ? 0.14 : 0;
       p.tail = i === 12 ? 1.4 : i === 13 ? -0.7 : 0;
       break;
     }
@@ -465,8 +599,8 @@ export function pose(clip: PixelClip, i: number) {
         0,
       ][i];
       const look = [
-        0, 0.1, 0.28, 0.48, 0.7, 0.86, 0.93, 1, 0.94, 0.56, 0.17, 0, 0, 0.1,
-        0.06, 0,
+        0, 0.1, 0.28, 0.48, 0.7, 0.86, 0.93, 1, 0.54, 0.05, 0, 0.05, 0.72, 0.91,
+        0.46, 0,
       ][i];
       p.offer = reach;
       p.yaw = 0.18 * reach;
@@ -474,7 +608,7 @@ export function pose(clip: PixelClip, i: number) {
       p.headY -= look * 3;
       p.headX += look * 3;
       p.pitch = -0.55 * look;
-      p.blink = i === 4;
+      p.blink = i === 4 || i === 12;
       break;
     }
     case "posture": {
