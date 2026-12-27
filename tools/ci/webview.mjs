@@ -1,6 +1,7 @@
 import { chromium, expect } from "@playwright/test";
 import { spawn, execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
+import { once } from "node:events";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -99,11 +100,24 @@ async function checkWindows(exe) {
       console.log("WebView2 reminder passed", kind);
     }
 
+    // Load the Windows input helper before sampling the moving target.
+    const helper = spawn(
+      "pwsh",
+      ["-NoProfile", "-File", "tools/ci/drag.ps1", String(child.pid)],
+      { windowsHide: true, stdio: ["pipe", "pipe", "inherit"], timeout: 30000 },
+    );
+    const done = once(helper, "exit");
+    const ready = await Promise.race([
+      once(helper.stdout, "data").then(([data]) => data.toString().trim()),
+      done.then(() => "exited"),
+    ]);
+    assert.equal(ready, "READY");
+    helper.stdout.pipe(process.stdout);
     await page.evaluate(() => localStorage.removeItem("goose.reminders.v1"));
     await page.reload();
     const body = pet.locator(".body");
     await expect(body).toBeVisible();
-    await sleep(750);
+    await sleep(300);
     const start = await body.boundingBox();
     const {
       screenX,
@@ -137,26 +151,15 @@ async function checkWindows(exe) {
     });
     const x = Math.round((screenX + start.x + start.width / 2) * scale);
     const y = Math.round((screenY + start.y + start.height / 2) * scale);
-    try {
-      execFileSync(
-        "pwsh",
-        [
-          "-NoProfile",
-          "-File",
-          "tools/ci/drag.ps1",
-          String(x),
-          String(y),
-          String(Math.round(120 * scale)),
-          String(child.pid),
-        ],
-        { stdio: "inherit", timeout: 20000 },
-      );
-    } finally {
-      console.log(
-        "Pointer events",
-        await page.evaluate(() => window.dragEvents),
-      );
-    }
+    helper.stdin.end([x, y, Math.round(120 * scale)].join(" ") + "\n");
+    const [exitCode] = await done;
+    console.log(
+      "Pointer events",
+      await page.evaluate(() => window.dragEvents),
+      "end",
+      await body.boundingBox(),
+    );
+    assert.equal(exitCode, 0, "Native input helper failed");
     await sleep(1000);
     await expect(pet.locator(".handle")).not.toHaveClass(/held/);
     const landed = await body.boundingBox();

@@ -1,5 +1,5 @@
 # Only the disposable desktop running the installed candidate gets mouse input.
-param([int]$X, [int]$Y, [int]$Distance, [int]$GoosePid)
+param([int]$GoosePid)
 $ErrorActionPreference = 'Stop'
 if ($env:GOOSE_RUNNER -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') { throw 'Hosted runner required' }
 Add-Type @'
@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 public static class DesktopInput {
   [StructLayout(LayoutKind.Sequential)]
   public struct Point { public int X, Y; }
+  [DllImport("user32.dll")] public static extern bool GetCursorPos(out Point pt);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(Point point);
   [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hwnd, uint flag);
@@ -15,6 +16,8 @@ public static class DesktopInput {
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
 }
 '@
+[Console]::WriteLine('READY')
+$X, $Y, $Distance = [Console]::ReadLine().Split(' ') | ForEach-Object { [int]$_ }
 $p = [DesktopInput+Point]::new()
 $p.X = $X
 $p.Y = $Y
@@ -27,7 +30,12 @@ for ($i=0; $i -lt 25; $i++) {
   [void][DesktopInput]::GetWindowThreadProcessId($root, [ref]$owner)
   if ($owner -eq $GoosePid) { break }
 }
-if ($owner -ne $GoosePid) { throw "Goose did not accept input at $X,$Y (owner $owner, expected $GoosePid)" }
+if ($owner -ne $GoosePid) {
+  $actual = [DesktopInput+Point]::new()
+  [void][DesktopInput]::GetCursorPos([ref]$actual)
+  Get-Process -Id $owner,$GoosePid | Format-Table Id, ProcessName, MainWindowHandle
+  throw "Hit at $X,$Y went to $owner instead of $GoosePid. Actual cursor at $($actual.X),$($actual.Y)"
+}
 try {
   [DesktopInput]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
   Start-Sleep -Milliseconds 200
