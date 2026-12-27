@@ -56,6 +56,29 @@ Use the tray to pause reminders, toggle local quiet hours (22:00–08:00 by defa
 or quit. Clicks outside the goose pass through to your apps. Deadlines and preferences persist
 locally. Overdue reminders are combined on wake.
 
+## Desktop updates
+
+On macOS or Windows, choose **Check for Updates…** from the goose menu.
+Goose contacts GitHub only when you ask. Choose **Install and Restart** to
+download and verify the update, or **Later** to keep your current version.
+Drag the Mac app into Applications before using the updater.
+
+### Publishing
+
+From a clean, up-to-date `main`, run `bun run release patch` (or `minor` or
+`major`). This bumps the package, app and Cargo versions and pushes the
+release commit and tag. A matching stable `vX.Y.Z` tag triggers GitHub
+Actions. It builds a universal Mac DMG and Windows x64 NSIS installer,
+signs the update payloads, checks both signatures, and publishes the
+installers and `latest.json` together. A branch run from the Actions tab
+uses a temporary key and never publishes.
+
+Keep the private key backed up outside the repository. The Actions secret
+`TAURI_SIGNING_PRIVATE_KEY` must match the public key in the installed app.
+Replacing the key without a migration prevents existing installs from updating.
+Updater signatures are independent of platform signing. These builds use ad hoc
+Mac signing and have no Apple notarization or Windows Authenticode certificate.
+
 ## Stack
 
 - Tauri 2 for the transparent desktop shell.
