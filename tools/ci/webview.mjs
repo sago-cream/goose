@@ -1,32 +1,41 @@
 import { chromium, expect } from "@playwright/test";
 import { spawn, execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
-import { mkdtempSync } from "node:fs";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 
-// Test the installed Windows app on an isolated hosted desktop. Only this
-// child gets a loopback WebView2 debugging port, never the shipped config.
+// Test only on a fresh hosted Windows VM. WebView2 150+ ignores environment
+// overrides in elevated hosts (MicrosoftEdge/WebView2Feedback#5645).
 assert(
-  process.env.GOOSE_RUNNER === "github-hosted" && process.platform === "win32",
+  process.env.GITHUB_ACTIONS === "true" &&
+    process.env.GOOSE_RUNNER === "github-hosted" &&
+    process.platform === "win32",
 );
 const installer = resolve("out/Goose-x64-setup.exe");
 execFileSync(installer, ["/S"], { stdio: "inherit", timeout: 120000 });
-await checkWindows(
-  join(process.env.LOCALAPPDATA, "Goose Overlay", "tauri-app.exe"),
-);
+const policy = String.raw`HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments`;
+// Scope the loopback port to Goose, never to other WebView2 applications.
+const args = [policy, "/v", "tauri-app.exe"];
+execFileSync("reg", [
+  "add",
+  ...args,
+  "/t",
+  "REG_SZ",
+  "/d",
+  "--remote-debugging-port=19229",
+  "/f",
+]);
+try {
+  await checkWindows(
+    join(process.env.LOCALAPPDATA, "Goose Overlay", "tauri-app.exe"),
+  );
+} finally {
+  execFileSync("reg", ["delete", ...args, "/f"]);
+}
 
 async function checkWindows(exe) {
   const endpoint = "http://127.0.0.1:19229";
-  const child = spawn(exe, [], {
-    env: {
-      ...process.env,
-      WEBVIEW2_USER_DATA_FOLDER: mkdtempSync(
-        join(process.env.RUNNER_TEMP, "goose-webview-"),
-      ),
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=19229",
-    },
-  });
+  const child = spawn(exe, [], { stdio: "inherit" });
   let browser;
   try {
     for (let attempt = 0; attempt < 30; attempt++) {
