@@ -3,7 +3,7 @@
 ## Rehearsal
 
 Open a PR to main or select **Desktop releases → Run workflow** on a branch.
-Both routes use a disposable signing key. No public release is created.
+Both routes use a disposable updater key and cannot publish. For real Apple signing, run the workflow on main with **Rehearse Apple notarization** selected. Changes to the notarization script also rehearse Apple signing on main without publishing unless the version changes.
 
 - Confirm the browser suite, sprite checks, Rust tests and both packaging jobs pass.
 - The Mac runner mounts the DMG and checks both executable architectures and the ad hoc signature. Windows installs and removes the NSIS package.
@@ -14,41 +14,18 @@ Both routes use a disposable signing key. No public release is created.
 
 ## Publish
 
-1. Confirm the intended main revision passed rehearsal. Review release notes and any distribution warnings. Keep a secure backup of the updater key. The repository secret `TAURI_SIGNING_PRIVATE_KEY` must match the public key in the installed application.
-2. From a clean, current main checkout, run `bun run release patch --dry-run` and review the proposed version. Use minor or major for larger changes.
-3. Only when ready to publish, run `bun run release patch`. This synchronizes package.json, tauri.conf.json and both Cargo files, then pushes the commit and stable version tag.
-4. The tag run checks main ancestry and version agreement, rebuilds, repeats the upgrade tests and verifies both real signatures with the embedded public key. Only the final job can write a GitHub release. It uploads the complete set to a draft before publishing.
-5. Inspect the public assets and exercise **Check for Updates…** from an older installed release on each platform. The first release establishes the feed.
+1. Run `bun run release:prepare patch` on a version branch (or use `minor` or `major`). Add `--dry-run` to preview. Commit the package, Tauri and Cargo version changes and merge the PR. No local Apple tools, tag push or running Mac are needed.
+2. A change to the package version on main starts distribution. GitHub Actions rebuilds both platforms and runs the tests. A hosted Mac signs the universal app and DMG with Developer ID, submits the DMG to Apple, staples both tickets and checks Gatekeeper. The ZIP and updater archive contain the signed app. The signing job verifies both updater signatures against the embedded public key.
+3. Review the verified-release artifact and approve **Production** in GitHub Actions. The workflow checks tap access, creates the tag and GitHub release from the reviewed commit, verifies the asset digests and updates the Homebrew cask. Keep main at the reviewed commit until approval.
+4. Test `brew upgrade --cask sago-cream/tap/goose` and **Check for Updates…** from a previous release. Windows lacks an Authenticode certificate and SmartScreen may warn on first install.
 
-## Homebrew
+## GitHub environments
 
-After the tag workflow succeeds, publish a separate notarized ZIP from a Mac with a Developer ID Application identity and a notarytool keychain profile. Keep the original DMG, signed update archive and feed unchanged.
+Restrict both environments to the main branch. Keep a secure backup of the updater key.
 
-1. Download `Goose.app.tar.gz` and its signature from the release. Verify the signature with the updater public key from the tag before extracting. Confirm the app version, bundle ID `com.hsi.goose` and both architectures.
-2. From the extracted directory, set `IDENTITY`, `NOTARY_PROFILE` and `VERSION` (without the leading v). Run the following commands with shell error checking enabled.
-
-```sh
-set -e
-app="Goose Overlay.app"
-zip="Goose-$VERSION.zip"
-codesign --force --options runtime --timestamp --sign "$IDENTITY" "$app"
-codesign --verify --deep --strict "$app"
-ditto -c -k --sequesterRsrc --keepParent "$app" submission.zip
-xcrun notarytool submit submission.zip --keychain-profile "$NOTARY_PROFILE" --wait
-xcrun stapler staple "$app"
-xcrun stapler validate "$app"
-spctl --assess --type execute --verbose=2 "$app"
-ditto -c -k --sequesterRsrc --keepParent "$app" "$zip"
-gh release upload "v$VERSION" "$zip" --repo sago-cream/goose
-shasum -a 256 "$zip"
-```
-
-3. Update the version and SHA-256 in [Casks/goose.rb](https://github.com/sago-cream/homebrew-tap/blob/main/Casks/goose.rb). Run `brew style Casks/goose.rb` in the tap and `brew audit --cask sago-cream/tap/goose`. Publish the tap change and add the Homebrew command and ZIP link to the release notes.
-4. Test `brew install --cask sago-cream/tap/goose` or upgrade an existing install. Verify Gatekeeper accepts the app in Applications as a notarized Developer ID build.
+- **release** holds `APPLE_DEVELOPER_CERTIFICATE_P12_BASE64`, `APPLE_DEVELOPER_CERTIFICATE_PASSWORD`, `APPLE_NOTARY_PRIVATE_KEY`, `APPLE_NOTARY_KEY_ID`, `APPLE_NOTARY_ISSUER_ID` and `TAURI_SIGNING_PRIVATE_KEY`. The updater public key must match the installed app.
+- **Production** requires maintainer approval. Its `HOMEBREW_TAP_DEPLOY_KEY` is a dedicated write deploy key for sago-cream/homebrew-tap.
 
 ## Recovery
 
-A failed build or signature check leaves the previous public feed in place.
-Re-run transient failures. If a draft remains after an interrupted upload, inspect its assets before removing or publishing it. Never replace a public version or move its tag. Ship fixes with a higher version. Keep the signing key stable across updates.
-
-Updater signatures authenticate downloads within Goose. The automated Mac DMG and updater archive are ad hoc signed. The Homebrew ZIP carries a separate Developer ID signature and notarization ticket. The Windows installer lacks an Authenticode certificate. Gatekeeper or SmartScreen may warn or block first-time installs. Review this trade-off before public distribution.
+Re-run failed jobs for transient errors. A failed Apple submission blocks publication. Never move a public tag or replace public assets. Inspect an incomplete draft before retrying. If publication succeeded but the tap push failed, re-run only the failed publication job from the same run within the seven-day artifact retention period. It verifies all public checksums and the tag before retrying the tap update. If main advanced before approval, prepare a newer version.

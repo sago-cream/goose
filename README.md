@@ -92,9 +92,9 @@ On macOS or Windows, choose **Check for Updates…** from the goose menu.
 Automatic checks are off by default. Choose **Install and Restart** to
 download and verify the update, or **Later** to keep your current version.
 For Homebrew installs, use `brew update` followed by
-`brew upgrade --cask sago-cream/tap/goose` to stay on the notarized distribution.
+`brew upgrade --cask sago-cream/tap/goose` to update through the tap.
 
-The automated Mac DMG and in-app update archive use ad hoc signing.
+For v0.1.0, only the Homebrew ZIP is notarized. Future releases also notarize the DMG and Mac updater app.
 See the [desktop release checklist](docs/RELEASE.md) for distribution details.
 
 ## Stack

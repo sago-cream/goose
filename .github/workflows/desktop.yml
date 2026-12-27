@@ -1,10 +1,16 @@
 name: Desktop releases
 on:
   workflow_dispatch:
+    inputs:
+      notarize:
+        description: Rehearse Apple notarization on main without publishing
+        type: boolean
+        default: false
   pull_request:
     branches: [main]
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: [package.json, tools/ci/notarize.sh]
 
 concurrency:
   group: desktop-${{ github.event_name }}-${{ github.ref }}
@@ -18,16 +24,34 @@ jobs:
     # Playwright 1.59 ships Linux browser builds for Ubuntu 24.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      publish: ${{ steps.version.outputs.publish }}
+      notarize: ${{ steps.version.outputs.notarize }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
           fetch-depth: 0
       - name: Validate version and release source
+        id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+          REHEARSE: ${{ inputs.notarize }}
         run: |
           node tools/ci/version.mjs
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            git merge-base --is-ancestor HEAD origin/main
+          node --check tools/publish.mjs
+          node --test tools/homebrew.test.mjs
+          bash -n tools/ci/notarize.sh
+          if [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == push ]]; then
+            old=$(git show "$BEFORE:package.json" | jq -r .version)
+            if [[ "$old" != "$(jq -r .version package.json)" ]]; then
+              echo "publish=true" >> "$GITHUB_OUTPUT"
+              echo "notarize=true" >> "$GITHUB_OUTPUT"
+            elif ! git diff --quiet "$BEFORE" HEAD -- tools/ci/notarize.sh; then
+              echo "notarize=true" >> "$GITHUB_OUTPUT"
+            fi
+          elif [[ "$GITHUB_REF" == refs/heads/main && "$REHEARSE" == true ]]; then
+            echo "notarize=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
@@ -123,8 +147,42 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  sign:
+  notarize:
     needs: [verify, build, windows-ui]
+    if: needs.verify.outputs.notarize == 'true'
+    environment: release
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: desktop-macOS
+          path: out
+      - name: Sign, notarize, staple and assess Mac packages
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_DEVELOPER_CERTIFICATE_P12_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DEVELOPER_CERTIFICATE_PASSWORD }}
+          APPLE_NOTARY_PRIVATE_KEY: ${{ secrets.APPLE_NOTARY_PRIVATE_KEY }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: bash tools/ci/notarize.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: notarized-macOS
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    needs: [verify, build, windows-ui, notarize]
+    if: >-
+      !cancelled() && needs.verify.result == 'success' && needs.build.result == 'success' &&
+      needs.windows-ui.result == 'success' &&
+      (needs.notarize.result == 'success' || (needs.verify.outputs.notarize != 'true' && needs.notarize.result == 'skipped'))
+    environment: ${{ needs.verify.outputs.publish == 'true' && 'release' || 'rehearsal' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -135,16 +193,20 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
       - uses: actions/download-artifact@v7
         with:
-          pattern: desktop-*
-          merge-multiple: true
+          name: desktop-Windows
+          path: out
+      - uses: actions/download-artifact@v7
+        with:
+          name: ${{ needs.notarize.result == 'success' && 'notarized-macOS' || 'desktop-macOS' }}
           path: out
       - run: sudo apt-get update -qq && sudo apt-get install -y minisign
       - name: Sign and verify both updates
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ github.event_name == 'push' && github.ref_type == 'tag' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ needs.verify.outputs.publish == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          PUBLISH: ${{ needs.verify.outputs.publish }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         run: |
-          if [[ "$GITHUB_EVENT_NAME" != push || "$GITHUB_REF_TYPE" != tag ]]; then
+          if [[ "$PUBLISH" != true ]]; then
             bun run tauri signer generate --ci -p "" -w "$RUNNER_TEMP/test.key" >/dev/null
             TAURI_SIGNING_PRIVATE_KEY="$(cat "$RUNNER_TEMP/test.key")"
             export TAURI_SIGNING_PRIVATE_KEY
@@ -167,21 +229,47 @@ jobs:
           retention-days: 7
 
   publish:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: sign
+    needs: [verify, sign]
+    if: needs.verify.outputs.publish == 'true'
+    environment: Production
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
           name: verified-release
           path: out
-      - name: Publish complete release
+      - name: Check tap access before creating the release
         env:
-          GH_REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ github.token }}
+          TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
         run: |
-          gh release create "$GITHUB_REF_NAME" out/* --verify-tag --draft --generate-notes --title "Goose $GITHUB_REF_NAME"
-          gh release edit "$GITHUB_REF_NAME" --draft=false
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$TAP_DEPLOY_KEY" > "$RUNNER_TEMP/tap-key"
+          printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/tap-known-hosts"
+          ssh_command="ssh -i $RUNNER_TEMP/tap-key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/tap-known-hosts"
+          GIT_SSH_COMMAND="$ssh_command" git clone --depth 1 --branch main git@github.com:sago-cream/homebrew-tap.git "$RUNNER_TEMP/tap"
+          git -C "$RUNNER_TEMP/tap" config core.sshCommand "$ssh_command"
+          git -C "$RUNNER_TEMP/tap" push --dry-run origin HEAD:main
+      - name: Publish verified packages and check all remote digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/publish.mjs
+      - name: Update the Homebrew cask
+        run: |
+          cd "$RUNNER_TEMP/tap"
+          ruby -c Casks/goose.rb
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Casks/goose.rb
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): update Goose to v$(jq -r .version "$GITHUB_WORKSPACE/package.json")"
+            git push origin HEAD:main
+          fi
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/tap-key" "$RUNNER_TEMP/tap-known-hosts"
