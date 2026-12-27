@@ -20,9 +20,35 @@ Both routes use a disposable signing key. No public release is created.
 4. The tag run checks main ancestry and version agreement, rebuilds, repeats the upgrade tests and verifies both real signatures with the embedded public key. Only the final job can write a GitHub release. It uploads the complete set to a draft before publishing.
 5. Inspect the public assets and exercise **Check for Updates…** from an older installed release on each platform. The first release establishes the feed.
 
+## Homebrew
+
+After the tag workflow succeeds, publish a separate notarized ZIP from a Mac with a Developer ID Application identity and a notarytool keychain profile. Keep the original DMG, signed update archive and feed unchanged.
+
+1. Download `Goose.app.tar.gz` and its signature from the release. Verify the signature with the updater public key from the tag before extracting. Confirm the app version, bundle ID `com.hsi.goose` and both architectures.
+2. From the extracted directory, set `IDENTITY`, `NOTARY_PROFILE` and `VERSION` (without the leading v). Run the following commands with shell error checking enabled.
+
+```sh
+set -e
+app="Goose Overlay.app"
+zip="Goose-$VERSION.zip"
+codesign --force --options runtime --timestamp --sign "$IDENTITY" "$app"
+codesign --verify --deep --strict "$app"
+ditto -c -k --sequesterRsrc --keepParent "$app" submission.zip
+xcrun notarytool submit submission.zip --keychain-profile "$NOTARY_PROFILE" --wait
+xcrun stapler staple "$app"
+xcrun stapler validate "$app"
+spctl --assess --type execute --verbose=2 "$app"
+ditto -c -k --sequesterRsrc --keepParent "$app" "$zip"
+gh release upload "v$VERSION" "$zip" --repo sago-cream/goose
+shasum -a 256 "$zip"
+```
+
+3. Update the version and SHA-256 in [Casks/goose.rb](https://github.com/sago-cream/homebrew-tap/blob/main/Casks/goose.rb). Run `brew style Casks/goose.rb` in the tap and `brew audit --cask sago-cream/tap/goose`. Publish the tap change and add the Homebrew command and ZIP link to the release notes.
+4. Test `brew install --cask sago-cream/tap/goose` or upgrade an existing install. Verify Gatekeeper accepts the app in Applications as a notarized Developer ID build.
+
 ## Recovery
 
 A failed build or signature check leaves the previous public feed in place.
 Re-run transient failures. If a draft remains after an interrupted upload, inspect its assets before removing or publishing it. Never replace a public version or move its tag. Ship fixes with a higher version. Keep the signing key stable across updates.
 
-Updater signatures authenticate downloads within Goose. The Mac package is ad hoc signed and lacks Apple notarization. The Windows installer lacks an Authenticode certificate. Gatekeeper or SmartScreen may warn or block first-time installs. Review this trade-off before public distribution.
+Updater signatures authenticate downloads within Goose. The automated Mac DMG and updater archive are ad hoc signed. The Homebrew ZIP carries a separate Developer ID signature and notarization ticket. The Windows installer lacks an Authenticode certificate. Gatekeeper or SmartScreen may warn or block first-time installs. Review this trade-off before public distribution.

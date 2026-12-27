@@ -1,5 +1,24 @@
 # Goose
 
+Goose is a desktop pet for macOS and Windows. It wanders, honks and reminds you to drink water and stretch.
+
+## Install
+
+**macOS** · Apple silicon and Intel
+
+```sh
+brew install --cask sago-cream/tap/goose
+open -a "Goose Overlay"
+```
+
+The [Homebrew cask](https://github.com/sago-cream/homebrew-tap/blob/main/Casks/goose.rb) installs the Developer ID signed and Apple-notarized app. For manual installation, download the versioned Goose ZIP from [Releases](https://github.com/sago-cream/goose/releases), unzip it and move Goose Overlay to Applications.
+
+**Windows** · [Download the x64 installer](https://github.com/sago-cream/goose/releases/latest/download/Goose-x64-setup.exe). SmartScreen may warn because the installer is unsigned.
+
+Open the footprint icon in the menu bar or system tray and choose **Settings → Reminders → Try now**.
+
+## Goose Studio
+
 Goose Studio previews Classic, a pixel-art goose with 51 animations and 816 frames.
 Pause, step through frames, change speed, mirror the preview, or download the selected
 PNG sheet. The demo starts paused when reduced motion is enabled.
@@ -72,11 +91,11 @@ resume reminders. Deadlines and preferences persist locally. Overdue reminders a
 On macOS or Windows, choose **Check for Updates…** from the goose menu.
 Automatic checks are off by default. Choose **Install and Restart** to
 download and verify the update, or **Later** to keep your current version.
-Drag the Mac app into Applications before using the updater.
+For Homebrew installs, use `brew update` followed by
+`brew upgrade --cask sago-cream/tap/goose` to stay on the notarized distribution.
 
-The first release establishes the feed. See the [desktop release checklist](docs/RELEASE.md)
-for rehearsal, signing, publication and recovery. Current builds use ad hoc Mac signing
-and do not include Apple notarization or Windows Authenticode signing.
+The automated Mac DMG and in-app update archive use ad hoc signing.
+See the [desktop release checklist](docs/RELEASE.md) for distribution details.
 
 ## Stack
 
