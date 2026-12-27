@@ -21,4 +21,4 @@ Run `bun run sprites:check` to compare every frame against the drawing code.
 - Do not use absolute local paths in asset tooling.
 - Keep `tools/sprites/reference-goose.png` as the source of truth for Classic’s style and proportions.
 - Keep sprite dimensions stable unless renderer constants and validation rules change together.
-- Run `bun tools/sprites/icons.ts` to rebuild the desktop icons and favicon from the three SVG drawings. The macOS menu bar uses an alpha mask and the Windows tray uses a dedicated color drawing.
+- Run `bun tools/sprites/icons.ts` to rebuild the desktop icons and favicon from the two SVG drawings. Both trays use the footprints in `tray-template.svg`. macOS tints the 36 px mask. The Windows build uses a 32 px PNG with orange fill and a dark outline.
