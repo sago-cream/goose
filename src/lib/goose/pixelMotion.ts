@@ -24,7 +24,7 @@ export const timing = {
     170,
   ],
   wait: [
-    420, 240, 220, 210, 190, 180, 170, 310, 240, 145, 90, 180, 180, 190, 220,
+    155, 125, 115, 120, 830, 180, 170, 310, 240, 145, 90, 520, 180, 190, 220,
     350,
   ],
   cheer: [65, 70, 70, 55, 65, 70, 85, 95, 70, 55, 70, 85, 100, 110, 130, 160],
@@ -154,7 +154,7 @@ export function pose(clip: PixelClip, i: number) {
       ][i];
       p.offer = reach;
       p.yaw = 0.18 * reach;
-      p.glance = reach * 0.83;
+      p.glance = reach * (1.38 - 0.92 * look);
       p.headY -= look * 5;
       p.headX += look * 3;
       p.pitch = -0.68 * look;
@@ -174,27 +174,28 @@ export function pose(clip: PixelClip, i: number) {
       p.headX += curl * 5 - up * 5;
       p.headY += up * 3 - curl * 11;
       p.y = up * 1.55 - curl * 2.2;
-      p.pitch = 0.37 * up - 0.68 * curl;
+      p.glance = -0.27 * up;
+      p.pitch = 0.23 * up - 0.68 * curl;
       p.spread = up;
       p.chest = up * 1.25 - curl;
-      p.blink = i === 4 || i === 11 || i === 12;
+      p.blink = i === 4 || i === 12;
       break;
     }
     case "wait": {
       // Stay facing the person. One questioning tilt, then a long still hold.
       const tilt = [
-        0, 0.05, 0.17, 0.33, 0.58, 0.85, 1, 1, 0.84, 0.6, 0.32, 0.1, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0.25, 0.68, 1, 0.84, 0.52, 0.19, 0, 0, 0, 0, 0,
       ][i];
       const face = [
         0, 0.25, 0.6, 0.9, 1, 1, 1, 1, 1, 1, 1, 1, 0.92, 0.64, 0.27, 0,
       ][i];
       p.yaw = -0.53 * face;
-      p.glance = 0.7 * face;
+      p.glance = (0.7 - 0.14 * tilt) * face;
       p.headY -= tilt * 2.4;
       p.headZ += tilt * 3.1;
       p.pitch = -0.11 * tilt;
       p.blink = i === 10;
-      p.chest = 0.32 * Math.sin(t) * face;
+      p.chest = 0.38 * tilt;
       break;
     }
     case "honk": {

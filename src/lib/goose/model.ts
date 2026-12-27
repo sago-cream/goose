@@ -217,10 +217,15 @@ export function renderPixels(clip: PixelClip, frame: number, angle = 0) {
   }
   oval(head, [0, 6.25, 0], 6.55, white, 4);
   for (const sign of [-1, 1]) {
-    const eye = local(3.5, 1, sign * 5.55);
+    const frontal = Math.max(0, Math.sin(yaw + f)) ** 5;
+    const eye = local(
+      3.5 + 1.6 * frontal,
+      1 + 0.5 * frontal,
+      sign * (5.55 - 1.65 * frontal),
+    );
     const [ex, ey, ez] = project(eye);
     // Snap the glint and eyelid to one shared pixel anchor.
-    const px = Math.round(ex) - 1,
+    const px = Math.floor(ex),
       py = Math.round(ey);
     if (p.smile && ez + 1.15 >= depth[py * size + px]) {
       for (let dx = -1; dx <= 1; dx++) {

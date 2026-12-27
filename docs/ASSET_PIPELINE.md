@@ -7,12 +7,12 @@ in an external atlas loader, set `meta.image` to the downloaded filename.
 
 ## Pixel 3D
 
-The Pixel 3D sheet has 16 columns and seven rows in idle, walk, turn,
-inspect, honk, hydrate and alert order. Each cell is 128 × 128 pixels,
+The Pixel 3D sheet has 16 columns and ten rows in idle, walk, turn,
+inspect, honk, hydrate, alert, posture, wait and cheer order. Each cell is 128 × 128 pixels,
 with every 64 × 64 model pixel expanded to a 2 × 2 block. Use
 `src/lib/goose/pixelMotion.ts` for the frame durations in milliseconds.
-The drink includes a bowl and water ripples. The two honks use short
-bursts of accent marks. The exported view is the default camera angle.
+The goose offers a glass on one wing and opens both wings for a stretch.
+One short burst of accent marks indicates the silent honk. The exported view is the default camera angle.
 
 Run `bun run sprites:3d` to regenerate the PNG directly from the model.
 The validator compares the sheet against each rendered frame and checks
