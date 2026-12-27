@@ -18,7 +18,7 @@
 
 <span
   aria-hidden="true"
-  style:background-image={"url(/assets/classic_spritesheet.png)"}
+  style:background-image={"url(/assets/classic-runtime.png)"}
   style:background-size={columns * 100 + "% " + rows.length * 100 + "%"}
   style:background-position={(index / (columns - 1)) * 100 +
     "% " +

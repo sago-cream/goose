@@ -9,7 +9,7 @@ test("studio plays and exports Classic", async ({ page }) => {
   await expect(page.getByRole("slider")).toHaveCount(0);
   await expect(page.locator(".actor span")).toHaveCSS(
     "background-image",
-    /classic_spritesheet\.png/,
+    /classic-runtime\.png/,
   );
   const pending = page.waitForEvent("download");
   await page.getByRole("link").click();
@@ -43,7 +43,7 @@ test("overlay runs without studio controls", async ({ page }) => {
   await expect(page.locator("span[aria-hidden]")).toBeVisible();
   await expect(page.locator("span[aria-hidden]")).toHaveCSS(
     "background-image",
-    /classic_spritesheet\.png/,
+    /classic-runtime\.png/,
   );
   await expect(page.getByRole("button")).toHaveCount(0);
 });

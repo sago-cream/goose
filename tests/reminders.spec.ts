@@ -107,14 +107,14 @@ test("Classic uses its own grid for all poses and reminder playback", async ({
   await button("Water break").click();
   await expect(page.locator(".moving span")).toHaveCSS(
     "background-image",
-    /classic_spritesheet\.png/,
+    /classic-runtime\.png/,
   );
   await button("End preview").click();
   await expect(button("cheer")).toHaveAttribute("aria-pressed", "true");
   await page.goto("/?overlay");
   await expect(page.locator("span[aria-hidden]")).toHaveCSS(
     "background-image",
-    /classic_spritesheet\.png/,
+    /classic-runtime\.png/,
   );
 });
 

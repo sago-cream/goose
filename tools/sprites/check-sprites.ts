@@ -13,6 +13,11 @@ const spriteSheetPath = join(
 );
 const spriteSheet = PNG.sync.read(readFileSync(spriteSheetPath));
 
+const runtime = PNG.sync.read(
+  readFileSync(
+    join(import.meta.dir, "../../static/assets/classic-runtime.png"),
+  ),
+);
 assert.equal(spriteSheet.width, columns * 128);
 assert.equal(spriteSheet.height, rows.length * 128);
 for (const [row, clip] of rows.entries()) {
@@ -21,7 +26,24 @@ for (const [row, clip] of rows.entries()) {
   for (let i = 0; i < columns; i++) {
     assert.equal(frameAt(starts, starts[i]), i);
     const pixels = renderClassic(clip, i);
-    if (clip !== "walk" && (i === 0 || i === columns - 1))
+    if (
+      [
+        "idle",
+        "inspect",
+        "turn",
+        "hydrate",
+        "alert",
+        "honk",
+        "posture",
+        "cheer",
+        "wait",
+        "preen",
+        "pet",
+        "glare",
+        "shake",
+      ].includes(clip) &&
+      (i === 0 || i === columns - 1)
+    )
       assert.deepEqual(
         pixels,
         renderClassic("idle", 0),
@@ -31,6 +53,10 @@ for (const [row, clip] of rows.entries()) {
       const x = i * 128 + 2 * (j % resolution),
         y = row * 128 + 2 * Math.floor(j / resolution);
       const expected = pixels[j] ? pixels[j] * 256 + 255 : 0;
+      assert.equal(
+        runtime.data.readUInt32BE(4 * ((y / 2) * runtime.width + x / 2)),
+        expected,
+      );
       for (const offset of [0, 1, spriteSheet.width, spriteSheet.width + 1]) {
         assert.equal(
           spriteSheet.data.readUInt32BE(
