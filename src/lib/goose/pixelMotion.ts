@@ -29,18 +29,21 @@ export const timing = {
   ],
   cheer: [65, 70, 70, 55, 65, 70, 85, 95, 70, 55, 70, 85, 100, 110, 130, 160],
   run: Array<number>(16).fill(31),
-  preen: Array<number>(16).fill(149),
+  preen: [
+    170, 100, 110, 110, 145, 180, 150, 105, 160, 140, 145, 160, 115, 100, 120,
+    180,
+  ],
   sit: Array<number>(16).fill(115),
   sleep: Array<number>(16).fill(440),
   wake: Array<number>(16).fill(135),
   hop: Array<number>(16).fill(46),
-  flutter: Array<number>(16).fill(57),
+  flutter: Array<number>(16).fill(114),
   glide: Array<number>(16).fill(107),
   perch: Array<number>(16).fill(205),
   peek: Array<number>(16).fill(150),
   watch: Array<number>(16).fill(92),
-  follow: Array<number>(16).fill(49),
-  stalk: Array<number>(16).fill(105),
+  follow: Array<number>(16).fill(41),
+  stalk: Array<number>(16).fill(82),
   chase: Array<number>(16).fill(25),
   snap: Array<number>(16).fill(36),
   carry: Array<number>(16).fill(52),
@@ -49,8 +52,10 @@ export const timing = {
   pet: Array<number>(16).fill(112),
   tantrum: Array<number>(16).fill(62),
   pickup: Array<number>(16).fill(50),
-  kick: Array<number>(16).fill(41),
-  struggle: Array<number>(16).fill(38),
+  kick: Array<number>(16).fill(75),
+  struggle: [
+    75, 75, 75, 80, 85, 90, 100, 110, 120, 130, 145, 155, 165, 175, 200, 220,
+  ],
   dangle: Array<number>(16).fill(208),
   land: Array<number>(16).fill(39),
   shake: Array<number>(16).fill(46),
@@ -66,10 +71,18 @@ export const rows = Object.keys(timing) as PixelClip[];
 export const columns = 16;
 export const pivot = 8;
 export const strideLength = 8.2;
+export function stride(clip: PixelClip) {
+  if (clip === "run" || clip === "chase") return 12;
+  if (clip === "follow" || clip === "stalk") return 10;
+  return strideLength;
+}
 
 export function pose(clip: PixelClip, i: number) {
   const p = {
     held: false,
+    tuck: 0,
+    fold: 0,
+    glide: 0,
     lookBack: false,
     brow: false,
     dizzy: false,
@@ -98,7 +111,7 @@ export function pose(clip: PixelClip, i: number) {
   };
   const t = (i * Math.PI) / 8;
   const u = i / 15,
-    arc = Math.sin(Math.PI * u),
+    arc = i === 15 ? 0 : Math.sin(Math.PI * u),
     hold = Math.min(1, arc * 1.65);
   switch (clip) {
     case "run":
@@ -115,7 +128,7 @@ export function pose(clip: PixelClip, i: number) {
         p.tail += 2;
         p.lift *= 1.3;
         p.wing = 0.65 + Math.sin(t * 2) * 0.4;
-        p.jump = 2 * Math.sin(t) ** 2;
+        p.jump = (1.5 * Math.max(0, Math.abs(Math.sin(t)) - 0.68)) / 0.32;
         p.y += p.jump;
       }
       if (clip === "stalk") {
@@ -140,10 +153,12 @@ export function pose(clip: PixelClip, i: number) {
       break;
     }
     case "preen": {
-      p.headX -= 20 * hold;
-      p.headY -= 17 * hold + 2 * hold * Math.cos(3 * t);
-      p.pitch = -0.85 * hold;
-      p.lookBack = hold > 0.56;
+      const curl = Math.min(1, arc * 1.25) ** 1.6;
+      p.fold = curl;
+      p.headX -= 14 * curl;
+      p.headY -= 16 * curl + 2 * curl * Math.cos(3 * t);
+      p.pitch = -0.85 * curl;
+      p.lookBack = curl > 0.56;
       p.wing = hold * (0.7 + 0.5 * Math.sin(3 * t));
       p.blink = hold > 0.8;
       p.tail = hold * Math.sin(t * 3) * 2;
@@ -153,25 +168,43 @@ export function pose(clip: PixelClip, i: number) {
     case "sleep":
     case "wake":
     case "perch": {
+      // Settle the chest first, then turn the bill into the scapulars.
+      // Wake unfolds in reverse, with the legs pushing after the head lifts.
       const down =
-        clip === "wake" ? 1 - u : clip === "sleep" ? 1 : Math.min(1, u * 3);
+        clip === "wake"
+          ? Math.min(1, (1 - u) * 1.55)
+          : clip === "sleep"
+            ? 1
+            : clip === "perch"
+              ? Math.min(1, arc * 1.65) ** 1.7
+              : Math.min(1, u * 2.5);
+      const fold =
+        clip === "sit"
+          ? Math.max(0, (u - 0.4) / 0.6)
+          : clip === "sleep"
+            ? 1
+            : clip === "wake"
+              ? Math.max(0, 1 - u * 2.3)
+              : 0;
       p.y = -6 * down;
       p.chest = -down;
       p.headY -= down * (clip === "perch" ? 1 : 6);
       p.headX -= 3 * down;
       p.blink = clip === "wake" ? u < 0.4 : i === 10;
-      if (clip === "sleep" || clip === "wake") {
-        p.headX -= 13 * down;
-        p.headY -= 9 * down + down * Math.cos(t);
-        p.pitch = -down * 0.5;
-        p.blink = clip === "sleep" || u < 0.4;
-        p.lookBack = down > 0.6;
-        p.tail = down * Math.sin(t);
+      if (clip !== "perch") {
+        p.fold = fold;
+        p.headX -= 13 * fold;
+        p.headY -= (9 + Math.cos(t)) * fold;
+        p.pitch = -fold * 0.5;
+        p.blink = fold > 0.68 || p.blink;
+        p.lookBack = fold > 0.58;
+        p.tail = fold * Math.sin(t);
       }
       if (clip === "wake") {
-        p.spread = arc * 0.83;
-        p.headY += arc * 3;
-        p.jaw = arc * 0.44;
+        const stretch = Math.sin(Math.PI * Math.max(0, (u - 0.28) / 0.72));
+        p.spread = stretch * 0.83;
+        p.headY += stretch * 3;
+        p.jaw = stretch * 0.44;
       }
       if (clip === "perch") {
         p.glance = hold;
@@ -184,19 +217,26 @@ export function pose(clip: PixelClip, i: number) {
     case "flutter":
     case "glide": {
       const hop = clip === "hop";
-      p.jump = hop ? 5 * arc : 2 + Math.cos(2 * t);
-      p.y = p.jump - (hop ? Math.sin(4 * Math.PI * u) * 2 : 0);
-      p.spread = hop
-        ? 0.62 * arc
-        : clip === "flutter"
-          ? 0.68 - 0.32 * Math.cos(2 * t)
-          : 0.7 + 0.06 * Math.sin(t);
-      p.headX += hop ? arc * 2 : 3;
-      p.headY -= hop ? arc * 2.7 : clip === "glide" ? 8 : 4;
-      p.pitch = clip === "glide" ? -0.28 : 0.12;
-      p.step = hop ? -arc : Math.cos(t) * 0.42;
-      p.lift = hop ? arc : 0.25 * Math.sin(t);
-      p.tail = hop ? arc * 2 : 2 * Math.cos(t);
+      // The first three frames load the legs. The final downstroke
+      // opens into a brake, feet dropping into the shared landing pose.
+      const air = Math.min(1, Math.max(0, (i - 2) / 4));
+      const brake = Math.max(0, (i - 11) / 4);
+      const tuck = air * (1 - brake);
+      const beat = (1 - Math.cos(((i - 1) * Math.PI) / 4)) / 2;
+      p.tuck = hop ? 0.55 * tuck : tuck;
+      p.jump = 4 * air;
+      p.y = p.jump - (i < 4 ? [0, 2, 3, 1][i] : 0);
+      p.spread =
+        Math.min(1, i / 4) *
+          (hop ? 0.67 : clip === "flutter" ? 0.41 + 0.56 * beat : 0.75) *
+          (1 - brake) +
+        0.68 * brake;
+      p.glide = clip === "glide" ? tuck : 0;
+      p.headX += tuck * (hop ? 2 : 4);
+      p.headY -= tuck * (hop ? 2.7 : clip === "glide" ? 8 : 4);
+      p.pitch = tuck * (clip === "glide" ? -0.28 : 0.12);
+      p.lift = hop ? tuck * 0.4 : 0;
+      p.tail = 2 * tuck * Math.cos(t);
       break;
     }
     case "peek":
@@ -231,7 +271,11 @@ export function pose(clip: PixelClip, i: number) {
     case "shake": {
       if (clip === "snap") {
         const lunge = [0, -1, -2, -3, -2, 2, 7, 10, 10, 8, 6, 4, 2, 1, 0, 0][i];
-        p.headX += lunge;
+        const crouch = [
+          1, 0.8, 0.58, 0.38, 0.27, 0.15, 0.08, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        ][i];
+        p.headX += lunge + 8 * crouch;
+        p.headY -= 13 * crouch;
         p.headY -= lunge * 0.65;
         p.jaw = i > 3 && i < 8 ? 0.68 : 0;
         p.pitch = -0.17 * arc;
@@ -247,15 +291,15 @@ export function pose(clip: PixelClip, i: number) {
         const stamp = Math.sin(3 * t) * hold;
         p.lift = stamp;
         p.y = 2 * Math.abs(stamp);
-        p.spread = 0.78 * Math.abs(stamp);
+        p.spread = hold * (0.55 + 0.23 * Math.abs(stamp));
         p.jaw = 0.55 * hold;
         p.headY -= 6 * hold;
         p.brow = hold > 0.3;
         p.call = i === 7 ? 2 : 0;
       } else {
-        const wobble = hold * Math.sin(t * (clip === "shake" ? 5 : 2));
+        const wobble = hold * Math.sin(t * (clip === "shake" ? 3 : 2));
         p.roll = 0.21 * wobble;
-        p.headX += wobble * 5;
+        p.headX += wobble * 3.5;
         p.headY -= hold * 5;
         p.tail = -3 * wobble;
         p.glance = hold;
@@ -273,30 +317,36 @@ export function pose(clip: PixelClip, i: number) {
       const start = clip === "pickup",
         limp = clip === "dangle",
         angry = clip === "struggle";
-      const strength = start ? u : limp ? 0.17 : 1;
-      p.headY -= start
-        ? Math.sin(u * Math.PI) * 8
-        : limp
-          ? 12 + 2 * Math.sin(t)
-          : 3 + 2 * Math.sin(t * 2);
-      p.headX += limp ? 5 : 2 * Math.cos(t);
-      p.pitch = limp ? -0.7 : angry ? 0.19 : 0;
-      p.y = 1.5 * Math.sin(t);
-      p.spread = start ? 0.76 * u : limp ? 0.12 : 0.66 + 0.29 * Math.sin(t * 2);
-      p.step = strength * Math.cos(t);
-      p.lift = strength * Math.sin(t);
+      // Two pedal strokes, then one last protest that loses amplitude
+      // and ends at exactly the first dangling pose.
+      const fade = angry ? Math.min(1, (1 - u) * 1.8) : 1;
+      const strength = start ? u : limp ? 0.17 : 0.17 + 0.83 * fade;
+      const phase = start ? 0 : limp ? t : 4 * Math.PI * u;
+      const loose = limp ? 1 : 1 - fade;
+      p.headY -=
+        loose * (12 + 2 * Math.sin(phase)) +
+        (1 - loose) * (start ? arc * 8 + u * 3 : 3 + 2 * Math.sin(phase));
+      p.headX +=
+        loose * 5 + (1 - loose) * 2 * Math.cos(phase) * (start ? u : 1);
+      p.pitch = -0.7 * loose + (angry ? 0.19 * arc : 0);
+      p.y = 1.5 * Math.sin(phase);
+      p.spread = start
+        ? 0.66 * u
+        : loose * 0.12 + (1 - loose) * (0.66 + 0.22 * Math.sin(phase));
+      p.step = strength * Math.cos(phase);
+      p.lift = strength * Math.sin(phase);
       p.held = true;
-      p.tail = 2 * Math.sin(t);
-      p.blink = limp && i < 11;
-      p.brow = angry;
-      p.jaw = angry && i >= 4 && i < 11 ? 0.67 : 0;
-      p.call = angry && i === 7 ? 2 : 0;
+      p.tail = 2 * Math.sin(phase);
+      p.blink = loose > 0.7 && (!limp || i < 11);
+      p.brow = angry && i > 0 && i < 11;
+      p.jaw = angry && i >= 3 && i < 7 ? 0.67 : 0;
+      p.call = angry && i === 5 ? 2 : 0;
       break;
     }
     case "land": {
       p.jump = Math.max(0, 4 - i);
       p.y = p.jump - 4 * Math.max(0, 1 - Math.abs(i - 6) / 4);
-      p.spread = Math.max(0, 0.87 - i * 0.075);
+      p.spread = Math.max(0, 0.68 - i * 0.054);
       p.headY -= 5 * arc;
       p.blink = i === 6;
       p.tail = 2 * arc;
@@ -379,8 +429,8 @@ export function pose(clip: PixelClip, i: number) {
         0, 0.06, 0.22, 0.48, 0.72, 0.93, 1, 0.92, 0.83, 0.87, 0.82, 0.55, 0.29,
         0.1, 0.02, 0,
       ][i];
-      p.headX += lean * 11;
-      p.headY -= lean * 23;
+      p.headX += lean * 13;
+      p.headY -= lean * 33;
       p.pitch = -lean * 1.02;
       p.glance = [
         0, 0, 0, 0, 0, 0.12, 0.25, 0.38, 0.53, 0.56, 0.43, 0.3, 0.17, 0.08, 0,
@@ -496,8 +546,8 @@ export function pose(clip: PixelClip, i: number) {
       p.y = hop * 5.1;
       p.headY -= Math.max(0, hop) * 1.4;
       p.spread = [
-        0, 0, 0, 0.09, 0.51, 0.96, 1, 0.77, 0.44, 0.77, 0.62, 0.26, 0.14, 0.03,
-        0, 0,
+        0, 0, 0.08, 0.27, 0.52, 0.77, 1, 0.88, 0.65, 0.74, 0.59, 0.38, 0.18,
+        0.03, 0, 0,
       ][i];
       p.yaw = -0.73 * p.spread;
       p.smile = i >= 4 && i <= 11;

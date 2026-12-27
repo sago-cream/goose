@@ -1,4 +1,5 @@
-import { timing } from "./pixelMotion";
+import { stride, timing, pivot } from "./pixelMotion";
+import { frameStarts, GOOSE_RENDERING } from "./animationManifest";
 import { tickGooseMotion } from "./motion";
 import type {
   GooseMotionSnapshot as Actor,
@@ -23,13 +24,30 @@ const lengths = Object.fromEntries(
 ) as Record<PixelClip, number>;
 const clamp = (n: number, min = 0, max = 1) => Math.min(max, Math.max(min, n));
 export function heldPose(ms: number): { clip: PixelClip; elapsed: number } {
-  if (ms < 800) return { clip: "pickup", elapsed: ms };
-  if (ms < 2000) return { clip: "kick", elapsed: ms - 800 };
-  if (ms < 4000) return { clip: "struggle", elapsed: ms - 2000 };
-  if (ms >= 8000 && (ms - 8000) % 5800 < 650)
-    return { clip: "kick", elapsed: ms - 8000 };
-  return { clip: "dangle", elapsed: ms - 4000 };
+  for (const clip of ["pickup", "kick", "struggle"] as const) {
+    if (ms < lengths[clip]) return { clip, elapsed: ms };
+    ms -= lengths[clip];
+  }
+  // A late twitch unwinds just the relaxed end of the protest and
+  // reverses it. Jumping into a full extension here pops both shoulders.
+  const cycle = ms % 5800;
+  if (cycle >= 4000 && cycle < 4650) {
+    const extent = 1 - Math.abs(cycle - 4325) / 325;
+    return {
+      clip: "struggle",
+      elapsed:
+        lengths.struggle -
+        1 -
+        extent * (lengths.struggle - 1 - frameStarts("struggle")[10]),
+    };
+  }
+  return { clip: "dangle", elapsed: ms };
 }
+
+// Each cycle contains two planted steps. Travel and the atlas share a
+// stride so the support foot tracks the ground during the swing phase.
+export const gaitSpeed = (clip: PixelClip) =>
+  (stride(clip) * 2 * 2 * GOOSE_RENDERING.spriteScale) / lengths[clip];
 type Stage = {
   clip: PixelClip;
   duration: number;
@@ -191,13 +209,9 @@ export class Behavior {
             ? Math.min(this.home, a.y + 125 + Math.random() * 70)
             : a.y;
     const duration =
-      clip === "run"
-        ? 1710
-        : clip === "flutter"
-          ? 1824
-          : clip === "carry"
-            ? 2250
-            : lengths[clip];
+      clip === "run" || clip === "carry"
+        ? Math.abs(toX - a.x) / gaitSpeed(clip)
+        : lengths[clip];
     this.start(clip, a, duration, toX, toY);
   }
   private near(a: Actor) {
@@ -384,7 +398,7 @@ export class Behavior {
           this.start(
             "walk",
             a,
-            Math.max(1, Math.abs(edge - a.x) / 0.046),
+            Math.max(1, Math.abs(edge - a.x) / gaitSpeed("walk")),
             edge,
           );
         } else this.start("inspect", a);
@@ -393,20 +407,26 @@ export class Behavior {
     const s = this.stage;
     if (!s) return tickGooseMotion(a, dt, { ...b, floorY: a.y });
     s.elapsed += dt;
-    const t = clamp(s.elapsed / s.duration),
-      ease = t * t * (3 - 2 * t);
-    if (s.clip === "turn" && t > 0.5 && s.elapsed - dt <= s.duration / 2)
+    const flight =
+      s.clip === "hop" || s.clip === "flutter" || s.clip === "glide";
+    const load = flight ? frameStarts(s.clip)[3] : 0;
+    const t = clamp((s.elapsed - load) / (s.duration - load));
+    const ease = t * t * (3 - 2 * t);
+    const pivotTime = frameStarts("turn")[pivot];
+    if (
+      s.clip === "turn" &&
+      s.elapsed >= pivotTime &&
+      s.elapsed - dt < pivotTime
+    )
       a.direction = a.direction === 1 ? -1 : 1;
     if (["stalk", "follow", "chase"].includes(s.clip) && this.pointer) {
-      const dx = this.pointer.x - a.x,
-        dy = this.pointer.y - a.y + 54;
+      const dx = this.pointer.x - a.x;
       if (Math.abs(dx) > 6) a.direction = dx > 0 ? 1 : -1;
-      const speed =
-        s.clip === "chase" ? 0.135 : s.clip === "follow" ? 0.042 : 0.02;
+      const speed = gaitSpeed(s.clip);
       const step = speed * dt;
       a.x += Math.sign(dx) * clamp(Math.abs(dx) - 26, 0, step);
-      if (s.clip === "chase" && Math.abs(dy) < 85)
-        a.y += clamp(dy, -step, step);
+      // Keep the feet planted. The lowered neck reaches toward the
+      // pointer, and a pointer too high to reach produces a miss.
       if (this.near(a) < 35 && s.clip === "chase") s.elapsed = s.duration;
     } else if (!["stalk", "follow", "chase"].includes(s.clip)) {
       a.x = s.x + (s.toX - s.x) * (s.clip === "skid" ? 1 - (1 - t) ** 3 : t);
@@ -416,7 +436,7 @@ export class Behavior {
         (s.clip === "hop"
           ? Math.sin(Math.PI * t) * 27
           : s.clip === "flutter"
-            ? Math.sin(t * Math.PI * 4) * 3
+            ? Math.sin(t * Math.PI * 4) * 3 * Math.sin(t * Math.PI)
             : 0);
     }
     a.x = clamp(a.x, 39, b.width - 39);

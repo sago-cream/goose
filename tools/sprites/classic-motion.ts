@@ -1,4 +1,4 @@
-import { pose, strideLength } from "../../src/lib/goose/pixelMotion";
+import { pose, stride } from "../../src/lib/goose/pixelMotion";
 import type { PixelClip } from "../../src/lib/goose/types";
 
 const ink = 0x191820,
@@ -71,50 +71,63 @@ export function renderClassic(clip: PixelClip, i: number) {
   const hy = 12 - round(p.headY - 45 + p.y + p.pitch * 1.3);
   const facingAway = rear > 0.72;
   const facing =
-    clip !== "flutter" && front > 0.83 && !p.lookBack && !p.held && !p.jaw;
+    (clip !== "flutter" && front > 0.83 && !p.lookBack && !p.held && !p.jaw) ||
+    (p.fold > 0.31 && !p.lookBack);
   const walk = ["walk", "run", "stalk", "chase", "follow", "carry"].includes(
     clip,
   );
-  // Keep the far sole a pixel above the near sole. The feet tuck on takeoff.
+  // A planted ankle stays in world space while the pelvis sways over it.
+  // In profile the far hock is a little higher. The two shanks overlap
+  // briefly during the passing pose, but their toes point the same way.
   for (const side of [-1, 1]) {
     const near = side === 1;
-    const step = walk
-      ? p.step * side
-      : p.held
-        ? (p.step * 1.8 - 0.6) * side
-        : -side;
-    const x = round(
-      cx + step * (walk ? strideLength / 2 : 4) - 1 + side * p.plant,
+    const swing = Math.max(0, side * p.lift);
+    const plant = clip === "turn" ? side * p.plant : 0;
+    const hip = cx - 1 - side * (walk ? 1 : 3);
+    let x = round(
+      28 + (walk ? (p.step * side * stride(clip)) / 2 : -side * 4) + plant,
     );
-    const y =
-      (p.held ? 59 : 55) -
-      (near || spread > 0.6 || facingAway ? 0 : 1) -
+    let y =
+      55 -
+      (near || facingAway ? 0 : 1) -
       lift -
-      round(
-        Math.max(0, side * p.lift) * (p.held ? 8 : 5) +
-          Math.max(0, side * p.plant),
-      );
-    const ankle = walk ? round(28 + step * 2) : cx - side * 3;
-    for (let j = by + 14; j < y; j++) {
-      const phase = (j - by - 14) / (y - by - 14);
+      round(swing * (walk ? 4 : 5) + Math.max(0, plant));
+    let toe = round((rear + spread) * 2);
+    let hock = walk ? 1 : 0;
+    if (p.held) {
+      // Pedal from the hock. Leave a gap between the shanks even at
+      // full extension, and curl the toes under the lifted foot.
+      x = round(cx - 1 - side * (4 + 2 * p.step) + p.step * 2);
+      y = round(59 - swing * 7 + (near ? 0 : -1));
+      hock = 2 + 2 * swing;
+      toe = round(1 + 2 * swing);
+    } else if (p.tuck > 0) {
+      // Flight folds the webbed feet against the rump, toes streaming aft.
+      x = round(x + (cx - 5 - side * 3 - x) * p.tuck);
+      y -= round(4 * p.tuck);
+      toe = round(toe + (5 - toe) * p.tuck);
+      hock = 2 * p.tuck;
+    } else if (clip === "skid") {
+      x += round(p.plant);
+    }
+    const color = near ? orange : rust;
+    const top = by + 13;
+    for (let j = top; j < y; j++) {
+      const phase = (j - top) / (y - top);
       const a = round(
-        ankle +
-          (x - ankle) * phase -
-          (p.held ? Math.sin(phase * Math.PI) * (2 + side * p.lift) : 0),
+        hip + (x - hip) * phase - hock * Math.sin(phase * Math.PI),
       );
       if (near)
         for (const edge of [a - 1, a + 2])
           if (pixels[j * 64 + edge]) dot(edge, j, ink);
-      line(j, a, a + 1, near ? orange : rust);
+      line(j, a, a + 1, color);
     }
-    const toe = p.held
-      ? round(2 - side * p.step * 2)
-      : round((rear + spread) * 2);
+    const tip = x + 5 - toe;
     if (near)
-      for (let k = x + 2; k <= x + 4 - toe; k++)
+      for (let k = x + 2; k < tip; k++)
         if (pixels[(y - 1) * 64 + k]) dot(k, y - 1, ink);
-    line(y, x - toe, x + 4 - toe, near ? orange : rust);
-    line(y + 1, x - toe, x + 5 - toe, near ? orange : rust);
+    line(y, x - toe + Number(toe > 2), Math.max(x + 1, tip - 1), color);
+    line(y + 1, x - toe, tip, color);
   }
   // The short kicked tail tapers into a broad back and a round breast.
   const left = [
@@ -148,19 +161,39 @@ export function renderClassic(clip: PixelClip, i: number) {
   const bend = clip === "inspect" ? round((45 - p.headY) * 0.18) : 0;
   for (let j = 0; j <= 32; j++) {
     const t = j / 32;
-    const x = round(root + (hx - root) * t - bend * Math.sin(t * Math.PI));
-    const y = round((by + 2) * (1 - t) + hy * t - bend * Math.sin(t * Math.PI));
-    if (p.lookBack) stroke(x, y, x, y, white, 3);
-    if (bend) stroke(x, y, x, y, white, 3);
+    // When the bill turns back, preserve the arch above the shoulder
+    // instead of shortening the neck into a horizontal bar.
+    const arc = Math.sin(t * Math.PI);
+    const fold = p.fold;
+    const x = round(
+      root + (hx - root) * t + bend * arc * 0.75 + fold * arc * 5 * (1 - t),
+    );
+    const y = round(
+      (by + 2) * (1 - t) + hy * t - (bend * 0.85 + fold * 9) * arc,
+    );
+    if (fold || bend) {
+      for (let offset = -3; offset <= 3; offset++) {
+        const radius =
+          Math.abs(offset) === 3 ? 1 : Math.abs(offset) === 2 ? 2 : 3;
+        line(y + offset, x - radius, x + radius);
+      }
+    }
     line(y, x - 3, x + 3);
-    if (!p.lookBack && !bend && y < by) dot(x - 3, y, cool);
+    if (!fold && !bend && y < by) dot(x - 3, y, cool);
+  }
+  if (p.fold > 0.45) {
+    // The underside of the folded neck rests on the mantle.
+    for (let y = hy; y <= by + 4; y++) line(y, hx, root - 1);
+    // Let the chin overlap the inner curve without a second eye-like hole.
+    if (p.fold > 0.82)
+      for (let y = hy - 2; y <= hy + 3; y++) line(y, hx + 4, root - 3);
   }
   if (facingAway) {
     for (const sign of [-1, 1])
       stroke(cx + sign * 10, by + 5, cx + sign * 9, by + 13, cool, 1);
     for (let j = 0; j < 5; j++) line(by + 10 + j, cx - 5 + j, cx + 5 - j, grey);
     for (let j = 0; j < 4; j++) line(by + 9 + j, cx - 5 + j, cx + 5 - j);
-  } else if (spread > 0.3) {
+  } else if (spread > 0.15) {
     // A short upper arm leads into a raised wrist. Long outer feathers
     // unfold last, with shorter secondaries filling the trailing edge.
     const fan = Math.max(0, (spread - 0.25) / 0.75);
@@ -170,11 +203,13 @@ export function renderClassic(clip: PixelClip, i: number) {
         cx + sign * round(x),
         by + round(y),
       ];
-      const gliding = clip === "glide";
-      const wrist = gliding ? 20 : 11 + 7 * spread;
-      const wy = gliding ? 2 + Math.sin((i * Math.PI) / 8) : 5 - 11 * lift;
-      const tip = gliding ? 28 : wrist + 5 + 4 * fan;
-      const ty = gliding ? wy - 2 : wy - 6 * fan;
+      const glide = p.glide;
+      const wrist = 20 * glide + (9 + 9 * spread) * (1 - glide);
+      const wy =
+        (2 + Math.sin((i * Math.PI) / 8)) * glide +
+        (5 - 11 * lift) * (1 - glide);
+      const tip = 28 * glide + (wrist + 2 + 7 * fan) * (1 - glide);
+      const ty = wy - 2 * glide - 6 * fan * (1 - glide);
       const contour = [
         at(6, 5),
         at(10, 3),
@@ -206,13 +241,14 @@ export function renderClassic(clip: PixelClip, i: number) {
       );
       stroke(cx + sign * 7, by + 14, cx + sign * 11, by + 12, grey);
     }
-  } else if (p.offer > 0.25) {
+  } else if (p.offer > 0.1) {
     // The far wing cups the vessel against the breast. The near wing
     // crosses in front of its base, leaving the rounded wrist visible.
     const x = cx + round(3 + 3 * p.offer),
       y = by + 13 - round(5 * p.offer);
-    const rim = y - 11;
-    line(rim - 1, x - 6, x + 6, ink);
+    // Reveal the rim just above the folded feathers before lifting.
+    const rim = y - round(11 * Math.min(1, p.offer * 1.7));
+
     feather(
       [
         [cx + 6, by + 3],
@@ -223,7 +259,8 @@ export function renderClassic(clip: PixelClip, i: number) {
       ],
       cool,
     );
-    for (let j = 0; j <= 11; j++) {
+    line(rim - 1, x - 6, x + 6, ink);
+    for (let j = 0; j <= y - rim; j++) {
       const a = j > 6 ? 4 : 5;
       line(rim + j, x - a - 1, x + a + 1, ink);
       line(
@@ -288,8 +325,12 @@ export function renderClassic(clip: PixelClip, i: number) {
   // Preserve the square crown and tiny dot eyes of the original sprite.
   const widths = [3, 4, 5, 5, 5, 5, 5, 5, 5, 4, 3];
   widths.forEach((w, j) => line(hy - 5 + j, hx - w, hx + w));
+  if (p.lookBack) {
+    stroke(hx + 5, hy + 2, hx + 3, hy + 5, cool);
+    stroke(hx + 3, hy + 5, hx, hy + 5, cool);
+  }
   if (!facingAway) {
-    const eyes = facing ? [-3, 3] : [rear > 0.2 ? 2 : -1];
+    const eyes = facing ? [-3, 2] : [p.lookBack ? 0 : rear > 0.2 ? 2 : -1];
     for (const dx of eyes) {
       const x = hx + dx;
       line(hy, x, x + 1, ink);
