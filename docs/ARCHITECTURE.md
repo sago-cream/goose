@@ -47,6 +47,9 @@ On macOS, `mac_cursor.rs` uses Quartz global display points for both the
 read and the warp. Moving one point relative to the live cursor avoids
 converting a webview-local destination across display scales. The app
 leaves mouse association unchanged and checks the result after each warp.
+Trackpad positions can be fractional. Quartz can truncate both axes on
+a warp, so Goose rounds the target first and uses the measured change
+on both axes when checking for external input on the next poll.
 The live round-trip test is excluded from ordinary test runs because it
 moves the system pointer.
 

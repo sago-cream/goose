@@ -11,11 +11,11 @@ fn nudge(
     y: f64,
     direction: i8,
     pixel: f64,
-) -> Result<(), &'static str> {
+) -> Result<(f64, f64), &'static str> {
     #[cfg(target_os = "macos")]
     {
-        let _ = (window, x, y, pixel);
-        mac_cursor::nudge(direction)
+        let _ = (window, x, y);
+        mac_cursor::nudge(direction).map(|(dx, dy)| (x + dx * pixel, y + dy * pixel))
     }
     #[cfg(not(target_os = "macos"))]
     window
@@ -23,6 +23,7 @@ fn nudge(
             x + direction.signum() as f64 * pixel,
             y,
         ))
+        .map(|_| (x + direction.signum() as f64 * pixel, y))
         .map_err(|_| "Cursor move unavailable")
 }
 
@@ -136,7 +137,7 @@ pub fn install(window: &WebviewWindow) -> tauri::Result<()> {
             };
             let pos = *origin.lock().unwrap();
             let mut x = cursor.x - pos.x as f64;
-            let y = cursor.y - pos.y as f64;
+            let mut y = cursor.y - pos.y as f64;
             let [left, top, right, bottom] = target.rects[0];
             let pixel = ((right - left) / 40.7).clamp(1., 4.);
             let cx = (left + right) * 0.5;
@@ -155,7 +156,6 @@ pub fn install(window: &WebviewWindow) -> tauri::Result<()> {
                 }
                 // Never constrain or restore the pointer. Bail out on the first
                 // external movement or input, stale geometry or a missed catch.
-                let step = target.carry.signum() as f64 * pixel;
                 if !target.can_nudge(
                     carry_start.elapsed(),
                     moved,
@@ -165,13 +165,18 @@ pub fn install(window: &WebviewWindow) -> tauri::Result<()> {
                 {
                     stopped = true;
                     let _ = window.emit("pet-release", ());
-                } else if let Err(message) = nudge(&window, x, y, target.carry, pixel) {
-                    let _ = window.emit("cursor-status", message);
-                    stopped = true;
-                    let _ = window.emit("pet-release", ());
                 } else {
-                    carrying = true;
-                    x += step;
+                    match nudge(&window, x, y, target.carry, pixel) {
+                        Ok(next) => {
+                            carrying = true;
+                            (x, y) = next;
+                        }
+                        Err(message) => {
+                            let _ = window.emit("cursor-status", message);
+                            stopped = true;
+                            let _ = window.emit("pet-release", ());
+                        }
+                    }
                 }
             }
             if (close || near)
