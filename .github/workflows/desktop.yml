@@ -32,7 +32,13 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run format:check
       - run: cargo fmt --check --manifest-path src-tauri/Cargo.toml
-      - run: bun run sprites:rebuild && git diff --exit-code -- static/assets
+      # PNG compression can differ between runners. Check each decoded pixel
+      # against the rig before and after regenerating both atlases.
+      - name: Validate committed and rebuilt sprite sheets
+        run: |
+          bun run sprites:check
+          bun run sprites:rebuild
+          bun run sprites:check
       - run: bun run build
       - run: bunx playwright install --with-deps chromium firefox webkit
       - run: bunx playwright test --workers=2

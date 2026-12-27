@@ -18,6 +18,8 @@ const runtime = PNG.sync.read(
     join(import.meta.dir, "../../static/assets/classic-runtime.png"),
   ),
 );
+assert.equal(runtime.width, columns * resolution);
+assert.equal(runtime.height, rows.length * resolution);
 assert.equal(spriteSheet.width, columns * 128);
 assert.equal(spriteSheet.height, rows.length * 128);
 // Non-looping sequences share a physical pose at each handoff.
@@ -92,6 +94,7 @@ for (const [row, clip] of rows.entries()) {
       assert.equal(
         runtime.data.readUInt32BE(4 * ((y / 2) * runtime.width + x / 2)),
         expected,
+        "Stale Classic runtime atlas",
       );
       for (const offset of [0, 1, spriteSheet.width, spriteSheet.width + 1]) {
         assert.equal(
