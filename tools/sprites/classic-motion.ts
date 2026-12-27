@@ -159,13 +159,13 @@ export function renderClassic(clip: PixelClip, i: number) {
       const contour = [
         at(6, 5),
         at(10, 3),
-        at(wrist, wy),
+        at(wrist - 1, wy - 1),
         at(tip, ty),
         at(tip - 1, ty + 4),
-        at(tip - 3, ty + 6),
-        at(tip - 1, ty + 5),
+        at(tip - 5, ty + 7),
+        at(tip - 1, ty + 6),
         at(tip - 2, ty + 8),
-        at(tip - 6, ty + 11),
+        at(tip - 7, ty + 12),
         at(tip - 4, ty + 10),
         at(wrist - 1, wy + 11),
         at(11, 13),
@@ -193,6 +193,7 @@ export function renderClassic(clip: PixelClip, i: number) {
     const x = cx + round(3 + 3 * p.offer),
       y = by + 13 - round(5 * p.offer);
     const rim = y - 11;
+    line(rim - 1, x - 6, x + 6, ink);
     feather(
       [
         [cx + 6, by + 3],
