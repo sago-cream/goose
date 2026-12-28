@@ -1,57 +1,68 @@
-# Goose
+<h1 align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/goose.png">
+    <img src="docs/assets/goose.gif" alt="Goose" width="100%">
+  </picture>
+</h1>
 
-A little pixel-art goose for macOS and Windows. It wanders across your desktop, honks at unexpected moments, and reminds you to drink water and stretch.
+<p align="center">
+  <strong>A pixel-art desktop pet for macOS and Windows.</strong><br>
+  It waddles across your screen, reminds you to drink water and stretch, and occasionally honks at nothing.
+</p>
+
+<p align="center">
+  <a href="#macos">Install on macOS</a> &nbsp; · &nbsp;
+  <a href="https://github.com/sago-cream/goose/releases/latest/download/Goose-x64-setup.exe">Download for Windows</a> &nbsp; · &nbsp;
+  <a href="https://github.com/sago-cream/goose/releases">Release notes</a>
+</p>
 
 ## Install
 
-### macOS · Apple silicon and Intel
+### macOS
 
-With Homebrew, install and launch Goose in Terminal.
+On Apple silicon or Intel, install and launch Goose with Homebrew.
 
 ```sh
 brew install --cask sago-cream/tap/goose
 open -a "Goose Overlay"
 ```
 
-Prefer a manual install? Download the **Goose ZIP** from the [latest release](https://github.com/sago-cream/goose/releases/latest), unzip it, and move **Goose Overlay** to Applications. Open it from there. For v0.1.0, choose the ZIP because it’s the only notarized download.
+Without Homebrew, download the **Goose ZIP** from the [latest release](https://github.com/sago-cream/goose/releases/latest). Unzip it, move **Goose Overlay** to Applications, and open it. For v0.1.0, the ZIP is the only notarized download.
 
-### Windows · x64
+### Windows
 
-[Download the Windows installer](https://github.com/sago-cream/goose/releases/latest/download/Goose-x64-setup.exe), run it, and open **Goose Overlay**. Windows SmartScreen may show a warning because the installer is unsigned.
+Run the [Windows x64 installer](https://github.com/sago-cream/goose/releases/latest/download/Goose-x64-setup.exe) and open **Goose Overlay**. SmartScreen may show a warning because the installer is unsigned.
 
 ## Meet your goose
 
-Goose opens directly on your desktop. Click the **footprint icon** in the Mac menu bar or Windows system tray to open its menu. On macOS, Goose has no Dock icon.
+**Drag it** to a new spot. Hold on a little longer and it’ll kick and protest. **Pet it** by hovering over its head, or circle it twice to make it dizzy.
 
-- **Move it.** Drag the goose by its body or neck and let go where you want it to land. Hold on a little longer to see it kick and protest.
-- **Pet it.** Hover over its head. Circle it twice to make it dizzy.
-- **Play catch.** Choose **Cursor Play → Catch My Cursor Once**, then move your pointer into open space and hold still. The goose can nudge it for a few steps. Move the mouse, click, or hold **Esc** to break free. Automatic catches are off each time Goose starts.
+Click the **footprint icon** in the Mac menu bar or Windows system tray for controls. On macOS, Goose has no Dock icon.
 
-## Take a break
+- **Try a break.** Open **Settings… → Reminders** and choose **Try now**. Answer right beside the goose with **Done**, **Snooze**, or **Dismiss**.
+- **Play catch.** Choose **Cursor Play → Catch My Cursor Once**, then hold your pointer still in open space. The goose can nudge it for a few steps. Move, click, or hold **Esc** to break free. Automatic catches are off by default each time you launch Goose.
 
-By default, Goose offers you water every **40 minutes** and reminds you to stretch every **30 minutes**. When a reminder appears, choose **Done**, **Snooze**, or **Dismiss** right beside the goose.
+## Make it yours
 
-Open **Settings… → Reminders** to change either interval, turn off a reminder, or adjust the five-minute snooze. Choose **Try now** next to Water or Posture to see a reminder without changing your schedule.
+Goose offers water every **40 minutes** and a stretch every **30 minutes**. Quiet hours run from **10 PM to 8 AM** local time. Open **Settings…** to change these defaults.
 
-Quiet hours run from **10 PM to 8 AM** local time by default. You can change them in the same settings or turn them off.
+| Tab             | What you can change                                                            |
+| --------------- | ------------------------------------------------------------------------------ |
+| **Reminders**   | Water and stretch intervals, snooze length, quiet hours, and presentation mode |
+| **Personality** | Size, wandering, activity, random honks, and cursor play                       |
+| **General**     | Launch at login, volume, and automatic update checks                           |
 
-## When you need to focus
+Want to pause reminders? Choose **Reminders → Pause for 1 Hour** from the footprint menu. **Mute Sounds** keeps the goose visible and silent. **Hide Goose** stops all activity until you choose **Show Goose**.
 
-| What you want                              | Choose from the footprint menu                     |
-| ------------------------------------------ | -------------------------------------------------- |
-| Keep the goose nearby without wandering    | **Settings… → Personality → Wandering → Stay put** |
-| Stop random honks but keep reminder sounds | **Settings… → Personality → Random honking → Off** |
-| Silence all sounds                         | **Mute Sounds**                                    |
-| Take an hour off from reminders            | **Reminders → Pause for 1 Hour**                   |
-| Stop all activity until you’re ready       | **Hide Goose**, then **Show Goose** to resume      |
-| Close the app                              | **Quit Goose**                                     |
+<details>
+<summary><strong>How do I update Goose?</strong></summary>
 
-## Updates
-
-Choose **Check for Updates…** from the footprint menu, then **Install and Restart** when an update is available. To enable automatic checks or launch Goose at login, open **Settings… → General**.
+Choose **Check for Updates…** from the footprint menu, then **Install and Restart**. Automatic checks are off by default.
 
 If you installed with Homebrew, you can also run `brew update` followed by `brew upgrade --cask sago-cream/tap/goose`.
 
-## Contributing
+</details>
 
-[Run Goose locally and try Goose Studio](docs/DEVELOPMENT.md) · [Sprite guide](docs/ASSET_PIPELINE.md) · [Release checklist](docs/RELEASE.md)
+---
+
+[Development & Goose Studio](docs/DEVELOPMENT.md) · [Sprite guide](docs/ASSET_PIPELINE.md) · [Release checklist](docs/RELEASE.md)
